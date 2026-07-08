@@ -11,13 +11,16 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
 from pathlib import Path
-from dotenv import load_dotenv
 from urllib.parse import urlparse
+from dotenv import load_dotenv
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-APP_ROOT=os.path.dirname(__file__)
-dotenv_path = os.path.join(APP_ROOT, "../.env")
+#APP_ROOT=os.path.dirname(__file__)
+dotenv_path = BASE_DIR / ".env"
+if not dotenv_path.exists():
+    raise RuntimeError(f".env не найден по пути: {dotenv_path}")
 load_dotenv(dotenv_path)
 
 # Quick-start development settings - unsuitable for production
@@ -42,7 +45,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'import_export',
     'devices',
+    'locationapp',
 ]
 
 MIDDLEWARE = [
@@ -80,7 +85,8 @@ WSGI_APPLICATION = 'core.wsgi.application'
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
-    raise RunTimeError("Не задана переменная окружения")
+    raise RuntimeError("Не задана переменная окружения")
+
 url = urlparse(DATABASE_URL)
 DATABASES = {
     'default': {
@@ -117,7 +123,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'Moscow'
+TIME_ZONE = 'Europe/Moscow'
 
 USE_I18N = True
 
