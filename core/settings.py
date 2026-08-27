@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'devices',
     'locationapp',
     'userapp',
+    'certapp',
 ]
 
 MIDDLEWARE = [
