@@ -5,3 +5,7 @@ psycopg2-binary==2.9.12
 python-dotenv==1.2.2
 sqlparse==0.5.5
 typing_extensions==4.16.0
+django-simple-history~=3.13.0
+django-import-export~=4.4.1
+pyOpenSSL~=26.4.0
+djangorestframework-simplejwt==5.3.1
