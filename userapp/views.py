@@ -1,3 +1,39 @@
-from django.shortcuts import render
+from asyncio import Future
+from functools import partial
+from pickle import FALSE
+
+from django.core.serializers import serialize
+from rest_framework import viewsets,permissions, status
+from  rest_framework.decorators import action
+from rest_framework.response import Response
+from django.contrib.auth import get_user_model
+from .serializers import UserSerializer
+
+
+User = get_user_model()
+
+
+class UserViewSet(viewsets.ModelViewSet):
+    """Управление пользователями"""
+    queryset = User.objects.all().order_by("first_name", "last_name")
+    serializer_class = UserSerializer
+
+    def get_permissions(self):
+        if self.action == "profile":
+            return [permissions.IsAdminUser()]
+
+    @action(detail=False, methods=["get", "path"], url_path="profile")
+    def profile(self, request):
+        user = request.user
+
+        if request.method =="PATH":
+            serializer = self.get_serializer(user, data=request.data, partial=True)
+            serializer.is_valid(raise_exception = True)
+            serializer.save()
+            return Response(serializer.data)
+
+        serializer = self.get_serializer(user)
+        return Response(serializer.data)
+    
 
 # Create your views here.
