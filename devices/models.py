@@ -19,7 +19,7 @@ class DeviceType(models.TextChoices):
     OTHER = 'OTHER', _('Прочее оборудование')
 
 
-class DeviseStatus(models.TextChoices):
+class DeviceStatus(models.TextChoices):
     PVH = 'PVH', _('ПВХ')
     ASSIGNED = 'ASSIGNED', _('ЗАКРЕПЛЁН')
     REPAIR = 'REPAIR', _('В РЕМОНТЕ')
@@ -52,8 +52,8 @@ class Device(models.Model):
     status = models.CharField(
         'Статус',
         max_length=20,
-        choices=DeviseStatus.choices,
-        default=DeviseStatus.PVH,
+        choices=DeviceStatus.choices,
+        default=DeviceStatus.PVH,
         db_index=True
     )
     name = models.CharField(
@@ -132,15 +132,15 @@ class Device(models.Model):
         return f'{self.serial_nmber}' - self.name
 
     def clean(self):
-        if not self.serial_nmber:
+        if not self.serial_number:
             raise ValidationError(
                 {'serial_number': 'Введите серийный номер'})
 
-        if self.status != DeviseStatus.WRITTEN_OFF and not self.mol:
+        if self.status != DeviceStatus.WRITTEN_OFF and not self.mol:
             raise ValidationError(
                 {'mol': 'МОЛ обязателен'})
 
-        if self.status == DeviseStatus.WRITTEN_OFF:
+        if self.status == DeviceStatus.WRITTEN_OFF:
             if self.mol or self.location or self.assigned_to:
                 raise ValidationError(
                     'Очистите поля МОЛ/Локация/пользователь'
@@ -151,7 +151,7 @@ class Device(models.Model):
             )
 
     def save(self, *args, **kwargs):
-        if self.status ==DeviseStatus.WRITTEN_OFF:
+        if self.status ==DeviceStatus.WRITTEN_OFF:
             self.mol =None
             self.assigned_to = None
             self.location = None

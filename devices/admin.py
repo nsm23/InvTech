@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
-from .models import Device
+from .models import Device, DeviceStatus
 
 
 @admin.register(Device)
@@ -224,20 +224,6 @@ class DeviceAdmin(SimpleHistoryAdmin):
 
     change_status_to_reserved.short_description = 'Зарезервировать'
 
-    # --- Настройки истории ---
-
-    def history_view(self, obj):
-        """Кнопка для просмотра истории"""
-        if obj.pk:
-            return format_html(
-                '<a href="{}?device_id={}">История изменений</a>',
-                '/admin/deviceapp/device/history/',
-                obj.pk
-            )
-        return '-'
-
-    history_view.short_description = 'История'
-    history_view.allow_tags = True
 
     # --- Дополнительный вывод в карточке объекта ---
 

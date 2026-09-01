@@ -23,10 +23,12 @@ from rest_framework_simplejwt.views import (TokenObtainPairView,
                                             TokenRefreshView)
 from userapp.views import UserViewSet
 from certapp.views import CertificateLoginView
+from devices.views import DeviceViewSet
 
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename='user')
+router.register(r'devices', DeviceViewSet, basename='device')
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -39,7 +41,7 @@ urlpatterns = [
     path('api/', include(router.urls)),
 
     #ЭЦП
-    path('api/auth/cert/', CertificateLoginView.as_view(), name='cert_login')
+    path('api/auth/cert/', CertificateLoginView.as_view(), name='cert_login'),
 ]
 
 if settings.DEBUG:

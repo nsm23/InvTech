@@ -23,13 +23,13 @@ class Location(models.Model):
         return ', '.join(parts)
 
 
-@property
-def full_address(self):
-    parts = [self.city]
-    if self.street:
-        parts.append(self.street)
-    parts.append(self.building)
-    parts.append(f'этаж {self.floor}')
-    if self.place:
-        parts.append(f'место {self.place}')
-    return ', '.join(parts)
+    @property
+    def full_address(self):
+        parts = [self.city]
+        if self.street:
+            parts.append(self.street)
+        parts.append(self.building)
+        parts.append(f'этаж {self.floor}')
+        if self.place:
+            parts.append(f'место {self.place}')
+        return ', '.join(parts)
