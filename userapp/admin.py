@@ -12,12 +12,16 @@ class CustomUserAdmin(UserAdmin):
         'first_name',
         'last_name',
         'is_admin',
+        'is_mol',
         'is_active',
         'certificate_serial',
         'slug'
     )
 
-    list_filter = ('is_admin', 'is_active', 'locations')
+    list_filter = ('is_admin',
+                   'is_mol',
+                   'is_active',
+                   'locations')
 
     search_fields = (
         'tab_number',
@@ -52,7 +56,9 @@ class CustomUserAdmin(UserAdmin):
             )
         }),
         ('Локации и права', {
-            'fields': ('locations', 'is_admin', 'is_active', 'is_staff')
+            'fields': ('locations',
+                       'is_admin','is_mol',
+                       'is_active', 'is_staff')
         }),
         ('ЭЦП (КриптоПро)', {
             'fields': ('certificate_file', 'certificate_serial'),
@@ -84,6 +90,7 @@ class CustomUserAdmin(UserAdmin):
                 'tab_number',
                 'locations',
                 'is_admin',
+                'is_mol',
                 'is_active',
             )
         }),

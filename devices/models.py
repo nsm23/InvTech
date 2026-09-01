@@ -1,3 +1,172 @@
 from django.db import models
+from django.core.exceptions import ValidationError
+from django.utils.translation.trans_real import translation
+from simple_history.models import HistoricalRecords
+from django.utils.translation import gettext_lazy as _
+from userapp.models import User
+from locationapp.models import Location
+
+
+class DeviceType(models.TextChoices):
+    SYSTEM = 'SYSTEM', _('Системный блок')
+    MONITOR = 'MONITOR', _('Монитор')
+    LAPTOP = 'LAPTOP', _('Ноутбук')
+    TABLET = 'TABLET', _('Планшет')
+    PHONE = 'PHONE', _('Сотовый телефон')
+    ТА = 'TA', _('Стационарный телефон')
+    RAM = 'RAM', _('ОЗУ')
+    SSD = 'SSD', _('Жесткий диск')
+    OTHER = 'OTHER', _('Прочее оборудование')
+
+
+class DeviseStatus(models.TextChoices):
+    PVH = 'PVH', _('ПВХ')
+    ASSIGNED = 'ASSIGNED', _('ЗАКРЕПЛЁН')
+    REPAIR = 'REPAIR', _('В РЕМОНТЕ')
+    WRITE_OFF = 'WRITE_OFF', _('НА СПИСАНИИ')
+    WRITTEN_OFF = 'WRITTEN_OFF', _('СПИСАН')
+    RESERVED = 'RESERVED', _('ЗАРЕЗЕРВИРОВАН')
+
+
+class Device(models.Model):
+    inventory_number = models.CharField(
+        'Инвентарный номер',
+        max_length=25,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True
+    )
+    serial_number = models.CharField(
+        'Серийный номер',
+        max_length=30,
+        unique=True,
+        db_index=True
+    )
+    device_type = models.CharField(
+        'Тип устройства',
+        max_length=20,
+        choices=DeviceType.choices,
+        db_index=True
+    )
+    status = models.CharField(
+        'Статус',
+        max_length=20,
+        choices=DeviseStatus.choices,
+        default=DeviseStatus.PVH,
+        db_index=True
+    )
+    name = models.CharField(
+        'Наименование',
+        max_length=200
+    )
+    arm = models.CharField(
+        'APM',
+        max_length=20,
+        blank=True,
+    )
+    specifications = models.JSONField(
+        'Характеристики',
+        default=dict,
+        blank=True
+    )
+    mol = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='mol_devices',
+        verbose_name='МОЛ'
+    )
+    assigned_to = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='assigned_devices',
+        verbose_name='текущий пользователь'
+    )
+    location = models.ForeignKey(
+        Location,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='devices',
+        verbose_name='Локация'
+    )
+    notes = models.CharField(
+        'Примечания',
+        max_length=100,
+        blank=True
+    )
+    is_active = models.BooleanField(
+        'Активен',
+        default=True,
+        db_index=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_device',
+        verbose_name='Кем создан'
+    )
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ['inventory_number', 'serial_number', 'mol']
+        verbose_name = 'Устройство'
+        verbose_name_plural = 'Устройства'
+        indexes = [
+            models.Index(fields=['inventory_number',
+                                 'serial_number', 'mol']),
+            models.Index(fields=['status', 'device_type']),
+            models.Index(fields=['arm']),
+        ]
+
+    def __str__(self):
+        if self.inventory_number:
+            return f'{self.inventory_number} - {self.name}'
+        return f'{self.serial_nmber}' - self.name
+
+    def clean(self):
+        if not self.serial_nmber:
+            raise ValidationError(
+                {'serial_number': 'Введите серийный номер'})
+
+        if self.status != DeviseStatus.WRITTEN_OFF and not self.mol:
+            raise ValidationError(
+                {'mol': 'МОЛ обязателен'})
+
+        if self.status == DeviseStatus.WRITTEN_OFF:
+            if self.mol or self.location or self.assigned_to:
+                raise ValidationError(
+                    'Очистите поля МОЛ/Локация/пользователь'
+                )
+        if self.arm and self.device_type != DeviceType.SYSTEM:
+            raise ValidationError(
+                {'arm': 'АРМ только для системных блоков'}
+            )
+
+    def save(self, *args, **kwargs):
+        if self.status ==DeviseStatus.WRITTEN_OFF:
+            self.mol =None
+            self.assigned_to = None
+            self.location = None
+        else:
+            if self.assigned_to:
+                user_location = self.assigned_to.locations.first()
+                if user_location:
+                    self.location = user_location
+            elif self.mol:
+                mol_location = self.mol.locations.first()
+                if mol_location:
+                    self.location = mol_location
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
 
 # Create your models here.

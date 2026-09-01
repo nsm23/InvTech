@@ -40,6 +40,10 @@ class User(AbstractUser):
                                           null=True)
     is_admin = models.BooleanField("Администратор",
                                    default=False)
+    is_mol = models.BooleanField(
+        'Материально ответственное лицо',
+        default=False,
+    )
     password_changed_at = models.DateTimeField("Дата последней смены пароля",
                                                auto_now_add=True)
     slug = models.SlugField("Slug", max_length=200,
