@@ -11,8 +11,12 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
 from pathlib import Path
+from telnetlib import AUTHENTICATION
+from typing import List
 from urllib.parse import urlparse
 from datetime import timedelta
+
+from django.conf.global_settings import AUTHENTICATION_BACKENDS, MEDIA_URL, MEDIA_ROOT
 from dotenv import load_dotenv
 
 
@@ -49,6 +53,7 @@ INSTALLED_APPS = [
     'import_export',
     'simple_history',
     'rest_framework_simplejwt',
+    'transliterate',
     'devices',
     'locationapp',
     'userapp',
@@ -140,6 +145,9 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -161,3 +169,12 @@ SIMPLE_JWT = {
     'BLACKLIST_AFTER_ROTATION': True,
     'AUTH_HEADER_TYPES': ('Bearer',),
 }
+
+AUTH_USER_MODEL = 'userapp.User'
+
+AUTHENTICATION_BACKENDS = [
+    'django.contrib.auth.backends.ModelBackend',
+    'certapp.backends.CertificateBackend',
+
+]
+

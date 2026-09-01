@@ -1,8 +1,5 @@
 from django.contrib.auth.backends import BaseBackend
-from django.contrib.auth import get_user_model
-
-
-User = get_user_model()
+from userapp.models import User
 
 
 class CertificateBackend(BaseBackend):

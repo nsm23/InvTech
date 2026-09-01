@@ -4,21 +4,30 @@ from django.core.exceptions import ValidationError
 
 def extract_serial_from_certificate(cert_file):
     """
-    Извлекает серийный номер
+    Извлекаем серийный номер
     """
     try:
         if hasattr(cert_file, 'seek'):
             cert_file.seek(0)
 
         cert_data = cert_file.read()
-        cert = crypto.load_certificate(crypto.FILETYPE_ASN1, cert_data)
-
-        return str(cert.get_serial_number())
+        try:
+            cert = crypto.load_certificate(crypto.FILETYPE_ASN1, cert_data)
+            return str(cert.get_serial_number())
+        except crypto.Error:
+            # Если не получилось - пробуем как PEM
+            try:
+                cert = crypto.load_certificate(crypto.FILETYPE_PEM, cert_data)
+                return str(cert.get_serial_number())
+            except crypto.Error:
+                raise ValidationError(
+                    "Не удалось загрузить сертификат. "
+                    "Проверьте формат файла (должен быть .cer в формате DER или PEM).")
 
     except crypto.Error as e:
-        raise ValidationError(f"Невалидный сертификат: {str(e)}")
-    except Exception as e:
         raise ValidationError(f"Ошибка чтения сертификата: {str(e)}")
+    except Exception as e:
+        raise ValidationError(f"Неожиданная ошибка: {str(e)}")
 
 
 def validate_certificate_file(cert_file):

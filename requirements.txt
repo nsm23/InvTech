@@ -9,3 +9,4 @@ django-simple-history~=3.13.0
 django-import-export~=4.4.1
 pyOpenSSL~=26.4.0
 djangorestframework-simplejwt==5.3.1
+transliterate==1.10.2

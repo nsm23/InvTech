@@ -38,7 +38,6 @@ class UserSerializer(serializers.ModelSerializer):
             'slug',
             'position',
             'department',
-            'notification_email',
             'locations',
             'location_ids',
             'is_admin',

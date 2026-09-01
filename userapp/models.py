@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.utils.crypto import get_random_string
 from django.utils.text import slugify
 from simple_history.models import HistoricalRecords
+from transliterate import translit
 from locationapp.models import Location
 from certapp.utils import extract_serial_from_certificate
 
@@ -25,11 +26,11 @@ class User(AbstractUser):
     department = models.CharField("Департамент",
                                   max_length=200,
                                   blank=True)
-    notification_email = models.EmailField("Почтовый ящик",
+    email = models.EmailField("Почтовый ящик",
                                            unique=True,
                                            help_text="Прием уведомлений")
     certificate_file = models.FileField("Открытый ключ",
-                                        upload_to="certificates/%d/%m/%Y",
+                                        upload_to="certificates/",
                                         blank=True,
                                         null=True)
     certificate_serial = models.CharField("Серийный номер",
@@ -46,16 +47,16 @@ class User(AbstractUser):
                             blank=True)
     created_at = models.DateTimeField("Дата создания", auto_now=True)
     updated_at = models.DateTimeField("Дата изменения", auto_now=True)
-    created_by = models.ForeignKey("self", on_delete=models.PROTECT,
-                                   related_name="created_users",
-                                   verbose_name="Кто создал",
-                                   null=True,
-                                   blank=True)
-    updated_by = models.ForeignKey("self", on_delete=models.PROTECT,
-                                   related_name="updated_users",
-                                   verbose_name="Кто изменил",
-                                   null=True,
-                                   blank=True)
+    #created_by = models.ForeignKey("self", on_delete=models.PROTECT,
+    #                               related_name="created_users",
+    #                               verbose_name="Кто создал",
+    #                               null=True,
+    #                               blank=True)
+    #updated_by = models.ForeignKey("self", on_delete=models.PROTECT,
+    #                               related_name="updated_users",
+    #                               verbose_name="Кто изменил",
+    #                               null=True,
+    #                               blank=True)
     history = HistoricalRecords(table_name="userapp_user_history",
                                 verbose_name="История изменений")
     groups = models.ManyToManyField("auth.Group",
@@ -82,14 +83,16 @@ class User(AbstractUser):
 
     def save(self, *args, **kwargs):
         if not self.slug and self.first_name and self.last_name:
-            full_name= f"{self.last_name} {self.first_name}"
-            self.slug = slugify(full_name)
+            initials = f"{self.last_name[0]}_{self.first_name[0]}"
+            latin_name = translit(initials, 'ru', reversed=True)
+            self.slug = f'{slugify(latin_name)}_{self.tab_number}'
 
         if self.certificate_file:
             try:
                 self.certificate_serial = extract_serial_from_certificate(
                     self.certificate_file)
             except Exception:
+                print((f"ошибка"))
                 self.certificate_serial = None
 
 
@@ -113,6 +116,9 @@ class User(AbstractUser):
         self.password_changed_at = timezone.now()
         self.save()
         return new_password
+
+    def get_location(self):
+        return self.locations.first()
 
 
 
