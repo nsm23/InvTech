@@ -22,11 +22,11 @@ class UserViewSet(viewsets.ModelViewSet):
         if self.action == "profile":
             return [permissions.IsAdminUser()]
 
-    @action(detail=False, methods=["get", "path"], url_path="profile")
+    @action(detail=False, methods=["get", "patch"], url_path="profile")
     def profile(self, request):
         user = request.user
 
-        if request.method =="PATH":
+        if request.method == "PATCH":
             serializer = self.get_serializer(user, data=request.data, partial=True)
             serializer.is_valid(raise_exception = True)
             serializer.save()

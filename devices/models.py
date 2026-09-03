@@ -129,7 +129,7 @@ class Device(models.Model):
     def __str__(self):
         if self.inventory_number:
             return f'{self.inventory_number} - {self.name}'
-        return f'{self.serial_nmber}' - self.name
+        return f'{self.serial_number} - {self.name}'
 
     def clean(self):
         if not self.serial_number:
