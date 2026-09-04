@@ -47,6 +47,9 @@ urlpatterns = [
 
     #ЭЦП
     path('api/auth/cert/', CertificateLoginView.as_view(), name='cert_login'),
+
+    #Документация
+    path('', include('documentationapp.urls')),
 ]
 
 if settings.DEBUG:

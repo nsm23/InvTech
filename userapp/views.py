@@ -21,7 +21,7 @@ class UserViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action == "profile":
             return [permissions.IsAdminUser()]
-        return None
+        return [permissions.IsAuthenticated()]
 
     @action(detail=False, methods=["get", "patch"], url_path="profile")
     def profile(self, request):

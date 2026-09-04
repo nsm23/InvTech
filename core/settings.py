@@ -54,12 +54,14 @@ INSTALLED_APPS = [
     'simple_history',
     'rest_framework_simplejwt',
     'transliterate',
+    'drf_spectacular',
     'devices',
     'locationapp',
     'userapp',
     'certapp',
     'docapp',
     'notificationapp',
+    'documentationapp',
 ]
 
 MIDDLEWARE = [
@@ -146,6 +148,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -162,6 +165,24 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# drf-spectacular настройки
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Система учёта оборудования invTech',
+    'DESCRIPTION': 'API для управления оборудованием, документами и уведомлениями',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': r'/api/',
+    'COMPONENT_SPLIT_REQUEST': True,
+    'TAGS': [
+        {'name': 'Устройства', 'description': 'CRUD операции с оборудованием'},
+        {'name': 'Документы', 'description': 'Документы и подписание'},
+        {'name': 'Уведомления', 'description': 'Система уведомлений'},
+        {'name': 'Пользователи', 'description': 'Управление пользователями'},
+        {'name': 'Локации', 'description': 'Управление локациями'},
+    ],
 }
 
 SIMPLE_JWT = {

@@ -39,7 +39,7 @@ class UserSerializer(serializers.ModelSerializer):
             'position',
             'department',
             'locations',
-            'location_ids',
+            'locations_ids',
             'is_admin',
             'is_active',
             'certificate_serial',

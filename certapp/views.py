@@ -9,6 +9,8 @@ from .backends import CertificateBackend
 class CertificateLoginView(APIView):
 
     permission_classes = []
+    # Исключаем из генерации схемы - нестандартный эндпоинт
+    schema = None
 
 
     def post(self, request):
