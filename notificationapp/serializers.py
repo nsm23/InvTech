@@ -6,24 +6,30 @@ from .models import Notification, NotificationSettings
 
 
 class NotificationSerializer(serializers.ModelSerializer):
-    """Полный сериализатор уведомления"""
-    recipient_name = serializers.CharField(source='recipient.get_full_name', read_only=True)
-    notification_type_display = serializers.CharField(source='get_notification_type_display', read_only=True)
+    """Сериализатор уведомлений"""
+    recipient_name = serializers.CharField(source='recipient.get_full_name',
+                                           read_only=True)
+    notification_type_display = serializers.CharField(
+        source='get_notification_type_display',
+        read_only=True
+    )
 
     class Meta:
         model = Notification
         fields = [
             'id', 'recipient', 'recipient_name', 'notification_type',
             'notification_type_display', 'title', 'message', 'link',
-            'device_id', 'document_id', 'related_user_id',
+            'device_serial', 'document_id', 'related_user_tab',
             'is_read', 'read_at', 'created_at'
         ]
         read_only_fields = ['recipient', 'created_at']
 
 
 class NotificationListSerializer(serializers.ModelSerializer):
-    """Краткий сериализатор для списка"""
-    notification_type_display = serializers.CharField(source='get_notification_type_display', read_only=True)
+    """Краткий список"""
+    notification_type_display = serializers.CharField(
+        source='get_notification_type_display',
+        read_only=True)
 
     class Meta:
         model = Notification
@@ -34,7 +40,7 @@ class NotificationListSerializer(serializers.ModelSerializer):
 
 
 class NotificationSettingsSerializer(serializers.ModelSerializer):
-    """Сериализатор настроек уведомлений"""
+    """Настройки уведомлений"""
 
     class Meta:
         model = NotificationSettings

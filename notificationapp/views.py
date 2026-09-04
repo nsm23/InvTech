@@ -16,11 +16,11 @@ from .serializers import (
 
 
 class NotificationViewSet(viewsets.ModelViewSet):
-    """ViewSet для работы с уведомлениями"""
+    """Работа с уведомлениями"""
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        """Фильтруем уведомления для текущего пользователя"""
+        """Фильтруем для текущего пользователя"""
         return Notification.objects.filter(
             recipient=self.request.user
         ).select_related('recipient')
@@ -31,7 +31,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return NotificationSerializer
 
     def list(self, request, *args, **kwargs):
-        """Список уведомлений с пагинацией"""
+        """Список  с пагинацией"""
         queryset = self.get_queryset()
         # Отдельный счётчик непрочитанных
         unread_count = queryset.filter(is_read=False).count()
@@ -65,7 +65,7 @@ class NotificationViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['get'])
     def unread_count(self, request):
-        """Получить количество непрочитанных"""
+        """Количество непрочитанных"""
         count = self.get_queryset().filter(is_read=False).count()
         return Response({'unread_count': count})
 
