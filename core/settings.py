@@ -15,6 +15,7 @@ from telnetlib import AUTHENTICATION
 from typing import List
 from urllib.parse import urlparse
 from datetime import timedelta
+from celery.schedules import crontab
 
 from django.conf.global_settings import AUTHENTICATION_BACKENDS, MEDIA_URL, MEDIA_ROOT
 from dotenv import load_dotenv
@@ -55,6 +56,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt',
     'transliterate',
     'drf_spectacular',
+    'django_celery_beat',
     'devices',
     'locationapp',
     'userapp',
@@ -62,6 +64,7 @@ INSTALLED_APPS = [
     'docapp',
     'notificationapp',
     'documentationapp',
+    'taskapp',
 ]
 
 MIDDLEWARE = [
@@ -209,4 +212,27 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER)
+
+# Celery settings (брокер сообщений Redis)
+REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+CELERY_BROKER_URL = REDIS_URL
+CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+
+# Периодические задачи (Celery Beat)
+CELERY_BEAT_SCHEDULE = {
+    # Ежедневно в 9:00 проверяем сроки паролей
+    'check-password-expiry-daily': {
+        'task': 'taskapp.tasks.check_password_expiry',
+        'schedule': crontab(hour=9, minute=0),
+    },
+    # Каждый час проверяем дедлайны подписания документов
+    'check-document-signing-deadlines-hourly': {
+        'task': 'taskapp.tasks.check_document_signing_deadlines',
+        'schedule': crontab(minute=0),
+    },
+}
 

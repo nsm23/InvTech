@@ -4,8 +4,6 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.utils import timezone
 from django.utils.crypto import get_random_string
-from django.core.mail import send_mail
-from django.conf import settings
 from datetime import timedelta
 
 from devices.models import Device, DeviceStatus
@@ -14,6 +12,7 @@ from notificationapp.services import (
     notify_document_signing_required,
     notify_document_signed,
 )
+from taskapp.tasks import send_email_task
 from .models import Document, DocumentType, DocumentStatus, SigningToken, DocumentSigner
 from .serializers import (
     DocumentListSerializer,
@@ -155,11 +154,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
         base_url = request.build_absolute_uri('/').rstrip('/')
         sign_url = f"{base_url}/api/documents/sign/{token_str}/"
 
-        # Отправляем email
-        try:
-            send_mail(
-                subject=f'Документ на подписание: {document.get_doc_type_display()}',
-                message=f'''Здравствуйте, {user.get_full_name()}!
+        # Отправляем email асинхронно через Celery
+        message = f'''Здравствуйте, {user.get_full_name()}!
 
 Вам необходимо подписать документ: {document.get_doc_type_display()}
 Устройство: {document.device.name}
@@ -168,16 +164,12 @@ class DocumentViewSet(viewsets.ModelViewSet):
 Перейдите по ссылке для подписания:
 {sign_url}
 
-Ссылка действительна в течение 7 дней.''',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[user.email],
-                fail_silently=False
-            )
-        except Exception as e:
-            return Response(
-                {'error': f'Ошибка отправки email: {str(e)}'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+Ссылка действительна в течение 7 дней.'''
+        send_email_task.delay(
+            subject=f'Документ на подписание: {document.get_doc_type_display()}',
+            message=message,
+            recipient_list=[user.email],
+        )
 
         return Response({'message': 'Ссылка отправлена на email', 'token': token_str})
 
@@ -296,29 +288,25 @@ class DocumentViewSet(viewsets.ModelViewSet):
             if mol:
                 notify_document_signing_required(document, mol)
 
-            # Отправляем уведомление МОЛ
+            # Отправляем уведомление МОЛ асинхронно через Celery
             mol = document.device.mol
             if mol and mol.email:
                 base_url = request.build_absolute_uri('/').rstrip('/')
                 sign_url = f"{base_url}/api/documents/{document.id}/sign/"
 
-                try:
-                    send_mail(
-                        subject=f'Документ на подписание: {document.get_doc_type_display()}',
-                        message=f'''Здравствуйте, {mol.get_full_name()}!
+                mol_message = f'''Здравствуйте, {mol.get_full_name()}!
 
 Пользователь подписал документ: {document.get_doc_type_display()}
 Устройство: {document.device.name}
 
 Теперь необходимо подписать документ вам.
 Перейдите по ссылке:
-{sign_url}''',
-                        from_email=settings.DEFAULT_FROM_EMAIL,
-                        recipient_list=[mol.email],
-                        fail_silently=False
-                    )
-                except Exception:
-                    pass  # Не критично
+{sign_url}'''
+                send_email_task.delay(
+                    subject=f'Документ на подписание: {document.get_doc_type_display()}',
+                    message=mol_message,
+                    recipient_list=[mol.email],
+                )
 
             return Response({
                 'message': 'Документ подписан. Ожидается подпись МОЛ.',

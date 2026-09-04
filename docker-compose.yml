@@ -1,3 +1,7 @@
+x-app-env: &app-env
+  DJANGO_SETTINGS_MODULE: core.settings
+  DATABASE_URL: postgresql://postgres:VTB123vtb@db:5432/invtechdb
+  REDIS_URL: redis://redis:6379/0
 
 services:
   web:
@@ -7,11 +11,32 @@ services:
       - .:/app
     ports:
       - "8000:8000"
-    environment:
-      - DATABASE_URL=${DATABASE_URL}
-      - DJANGO_SETTINGS_MODULE=core.settings
+    environment: *app-env
     depends_on:
       - db
+      - redis
+
+  # Воркер Celery — выполняет фоновые задачи (отправка писем и т.п.)
+  worker:
+    build: .
+    command: celery -A core worker --loglevel=info
+    volumes:
+      - .:/app
+    environment: *app-env
+    depends_on:
+      - db
+      - redis
+
+  # Планировщик Celery Beat — запускает периодические задачи
+  beat:
+    build: .
+    command: celery -A core beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    volumes:
+      - .:/app
+    environment: *app-env
+    depends_on:
+      - db
+      - redis
 
   db:
     image: postgres:15-alpine
@@ -19,9 +44,15 @@ services:
     environment:
       POSTGRES_DB: invtechdb
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: vtb
+      POSTGRES_PASSWORD: VTB123vtb
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
 
 volumes:
   pgdata:

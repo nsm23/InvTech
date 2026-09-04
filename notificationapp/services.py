@@ -1,9 +1,6 @@
 """
 Сервис для создания уведомлений
 """
-from django.core.mail import send_mail
-from django.conf import settings
-
 from .models import Notification, NotificationType
 
 
@@ -43,18 +40,19 @@ def create_notification(
         related_user_tab=related_user_tab
     )
 
-    # Отправка email если требуется
+    # Отправка email асинхронно через Celery
+    # Ленивый импорт, чтобы избежать циклической зависимости
+    # (taskapp.tasks тоже импортирует notificationapp.services)
     if send_email and recipient.email:
         try:
-            send_mail(
+            from taskapp.tasks import send_email_task
+            send_email_task.delay(
                 subject=title,
                 message=message,
-                from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[recipient.email],
-                fail_silently=True
             )
         except Exception:
-            pass  # Не критично
+            pass  # Не критично — уведомление в приложении уже создано
 
     return notification
 
