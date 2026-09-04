@@ -1,0 +1,117 @@
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+from django.utils import timezone
+from devices.models import Device, DeviceStatus
+from userapp.models import User
+
+
+class DocumentType(models.TextChoices):
+    ACT_TRANSFER = 'ACT_TRANSFER', _('Акт приёма-передачи')
+    ACT_WRITEOFF = 'ACT_WRITEOFF', _('Акт списания')
+
+
+class DocumentStatus(models.TextChoices):
+    DRAFT = 'DRAFT', _('Черновик')
+    PENDING_USER = 'PENDING_USER', _('Ожидает подписи пользователя')
+    PENDING_MOL = 'PENDING_MOL', _('Ожидает подписи МОЛ')
+    COMPLETED = 'COMPLETED', _('Подписан')
+    REJECTED = 'REJECTED', _('Отклонён')
+
+
+class Document(models.Model):
+    """Документ (акт приёма-передачи или списания)"""
+    device = models.ForeignKey(
+        Device,
+        on_delete=models.CASCADE,
+        related_name='documents',
+        verbose_name='Устройство'
+    )
+    doc_type = models.CharField(
+        'Тип документа',
+        max_length=20,
+        choices=DocumentType.choices
+    )
+    status = models.CharField(
+        'Статус',
+        max_length=20,
+        choices=DocumentStatus.choices,
+        default=DocumentStatus.DRAFT
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='created_documents',
+        verbose_name='Кем создан'
+    )
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Документ'
+        verbose_name_plural = 'Документы'
+
+    def __str__(self):
+        return f"{self.get_doc_type_display()} — {self.device} — {self.get_status_display()}"
+
+
+class SigningToken(models.Model):
+    """Одноразовый токен для подписания внешним пользователем"""
+    token = models.CharField(max_length=64, unique=True, db_index=True)
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name='signing_tokens'
+    )
+    user_email = models.EmailField('Email пользователя')
+    role = models.CharField(
+        max_length=10,
+        choices=[('USER', 'Пользователь'), ('MOL', 'МОЛ')]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used = models.BooleanField('Использован', default=False)
+
+    class Meta:
+        verbose_name = 'Токен подписания'
+        verbose_name_plural = 'Токены подписания'
+
+    def is_valid(self):
+        return not self.used and self.expires_at > timezone.now()
+
+
+class DocumentSigner(models.Model):
+    """Подписант документа"""
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.CASCADE,
+        related_name='signers'
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='signed_documents',
+        verbose_name='Подписавший'
+    )
+    role = models.CharField(
+        'Роль',
+        max_length=10,
+        choices=[('USER', 'Пользователь'), ('MOL', 'МОЛ')]
+    )
+    signed_at = models.DateTimeField('Дата подписи', null=True, blank=True)
+    signature_data = models.TextField('Данные подписи', blank=True)
+    certificate_serial = models.CharField(
+        'Серийный номер сертификата',
+        max_length=300,
+        blank=True
+    )
+
+    class Meta:
+        verbose_name = 'Подписант'
+        verbose_name_plural = 'Подписанты'
+
+    def __str__(self):
+        return f"{self.get_role_display()}: {self.user or self.document}"

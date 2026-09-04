@@ -24,11 +24,13 @@ from rest_framework_simplejwt.views import (TokenObtainPairView,
 from userapp.views import UserViewSet
 from certapp.views import CertificateLoginView
 from devices.views import DeviceViewSet
+from docapp.views import DocumentViewSet
 
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename='user')
 router.register(r'devices', DeviceViewSet, basename='device')
+router.register(r'documents', DocumentViewSet, basename='document')
 
 urlpatterns = [
     path('admin/', admin.site.urls),

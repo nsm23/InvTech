@@ -1,14 +1,18 @@
 from django.contrib import admin
 from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
+from import_export.admin import ImportExportModelAdmin
 from .models import Device, DeviceStatus
+from .resources import DeviceResource
 
 
 @admin.register(Device)
-class DeviceAdmin(SimpleHistoryAdmin):
+class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     """
     Админка для управления оборудованием
     """
+    resource_class = DeviceResource
+
     # Поля для отображения в списке
     list_display = (
         'inventory_number',

@@ -20,6 +20,7 @@ class DeviceType(models.TextChoices):
 
 
 class DeviceStatus(models.TextChoices):
+    NEW = 'NEW', _('НОВЫЙ')
     PVH = 'PVH', _('ПВХ')
     ASSIGNED = 'ASSIGNED', _('ЗАКРЕПЛЁН')
     REPAIR = 'REPAIR', _('В РЕМОНТЕ')
@@ -53,7 +54,7 @@ class Device(models.Model):
         'Статус',
         max_length=20,
         choices=DeviceStatus.choices,
-        default=DeviceStatus.PVH,
+        default=DeviceStatus.NEW,
         db_index=True
     )
     name = models.CharField(
@@ -136,7 +137,7 @@ class Device(models.Model):
             raise ValidationError(
                 {'serial_number': 'Введите серийный номер'})
 
-        if self.status != DeviceStatus.WRITTEN_OFF and not self.mol:
+        if self.status not in (DeviceStatus.WRITTEN_OFF, DeviceStatus.NEW) and not self.mol:
             raise ValidationError(
                 {'mol': 'МОЛ обязателен'})
 
