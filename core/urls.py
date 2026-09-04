@@ -25,12 +25,15 @@ from userapp.views import UserViewSet
 from certapp.views import CertificateLoginView
 from devices.views import DeviceViewSet
 from docapp.views import DocumentViewSet
+from notificationapp.views import NotificationViewSet, NotificationSettingsViewSet
 
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename='user')
 router.register(r'devices', DeviceViewSet, basename='device')
 router.register(r'documents', DocumentViewSet, basename='document')
+router.register(r'notifications', NotificationViewSet, basename='notification')
+router.register(r'notification-settings', NotificationSettingsViewSet, basename='notification-settings')
 
 urlpatterns = [
     path('admin/', admin.site.urls),

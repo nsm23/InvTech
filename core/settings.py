@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'userapp',
     'certapp',
     'docapp',
+    'notificationapp',
 ]
 
 MIDDLEWARE = [
