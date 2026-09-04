@@ -1,8 +1,6 @@
 from rest_framework import serializers
-from django.contrib.auth import get_user_model
 from locationapp.models import Location
-
-User = get_user_model()
+from .models import User
 
 
 class LocationSerializer(serializers.ModelSerializer):

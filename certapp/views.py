@@ -28,12 +28,12 @@ class CertificateLoginView(APIView):
                             status=status.HTTP_401_UNAUTHORIZED)
 
         refresh = RefreshToken.for_user(user)
-        locations = user.locations.all().values('buildings')
+        locations = user.locations.all().values('city', 'building', 'floor', 'place')
 
         return Response(
             {'refresh': str(refresh),
                          'access': str(refresh.access_token),
-                         'user': {'full_name': user.get_fullname(),
+                         'user': {'full_name': user.get_full_name(),
                                   'tab_number': user.tab_number,
                                   'email': user.email,
                                   'is_admin': user.is_admin,

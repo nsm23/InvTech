@@ -6,12 +6,9 @@ from django.core.serializers import serialize
 from rest_framework import viewsets,permissions, status
 from  rest_framework.decorators import action
 from rest_framework.response import Response
-from django.contrib.auth import get_user_model
+from .models import User
 from .serializers import UserSerializer
 from notificationapp.services import notify_new_user
-
-
-User = get_user_model()
 
 
 class UserViewSet(viewsets.ModelViewSet):
