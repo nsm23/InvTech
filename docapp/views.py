@@ -10,6 +10,10 @@ from datetime import timedelta
 
 from devices.models import Device, DeviceStatus
 from userapp.models import User
+from notificationapp.services import (
+    notify_document_signing_required,
+    notify_document_signed,
+)
 from .models import Document, DocumentType, DocumentStatus, SigningToken, DocumentSigner
 from .serializers import (
     DocumentListSerializer,
@@ -107,6 +111,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 user=device.mol,
                 role='MOL'
             )
+
+        # Уведомляем пользователя о необходимости подписания
+        if device.assigned_to:
+            notify_document_signing_required(document, device.assigned_to)
 
         return Response(
             DocumentDetailSerializer(document).data,
@@ -209,6 +217,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
         document.status = DocumentStatus.COMPLETED
         document.save()
 
+        # Уведомляем пользователя о полном подписании документа
+        if document.device.assigned_to:
+            notify_document_signed(document, document.device.assigned_to)
+
         return Response(DocumentDetailSerializer(document).data)
 
     @action(detail=False, methods=['get'], url_path=r'sign/(?P<token>[^/.]+)/')
@@ -279,6 +291,11 @@ class DocumentViewSet(viewsets.ModelViewSet):
             token_obj.used = True
             token_obj.save()
 
+            # Уведомляем МОЛ о необходимости подписания
+            mol = document.device.mol
+            if mol:
+                notify_document_signing_required(document, mol)
+
             # Отправляем уведомление МОЛ
             mol = document.device.mol
             if mol and mol.email:
@@ -327,6 +344,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
             token_obj.used = True
             token_obj.save()
+
+            # Уведомляем пользователя о полном подписании документа
+            if document.device.assigned_to:
+                notify_document_signed(document, document.device.assigned_to)
 
             return Response({
                 'message': 'Документ полностью подписан.',
