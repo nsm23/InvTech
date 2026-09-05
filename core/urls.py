@@ -14,42 +14,41 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
-from rest_framework_simplejwt.views import (TokenObtainPairView,
-                                            TokenRefreshView)
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from userapp.views import UserViewSet
 from certapp.views import CertificateLoginView
 from devices.views import DeviceViewSet
 from docapp.views import DocumentViewSet
 from notificationapp.views import NotificationViewSet, NotificationSettingsViewSet
 
-
 router = DefaultRouter()
-router.register(r"users", UserViewSet, basename='user')
-router.register(r'devices', DeviceViewSet, basename='device')
-router.register(r'documents', DocumentViewSet, basename='document')
-router.register(r'notifications', NotificationViewSet, basename='notification')
-router.register(r'notification-settings', NotificationSettingsViewSet, basename='notification-settings')
+router.register(r"users", UserViewSet, basename="user")
+router.register(r"devices", DeviceViewSet, basename="device")
+router.register(r"documents", DocumentViewSet, basename="document")
+router.register(r"notifications", NotificationViewSet, basename="notification")
+router.register(
+    r"notification-settings",
+    NotificationSettingsViewSet,
+    basename="notification-settings",
+)
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
-
-    #JWT
-    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-
-    #API
-    path('api/', include(router.urls)),
-
-    #ЭЦП
-    path('api/auth/cert/', CertificateLoginView.as_view(), name='cert_login'),
-
-    #Документация
-    path('', include('documentationapp.urls')),
+    path("admin/", admin.site.urls),
+    # JWT
+    path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    # API
+    path("api/", include(router.urls)),
+    # ЭЦП
+    path("api/auth/cert/", CertificateLoginView.as_view(), name="cert_login"),
+    # Документация
+    path("", include("documentationapp.urls")),
 ]
 
 if settings.DEBUG:

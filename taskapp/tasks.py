@@ -1,6 +1,7 @@
 """
 Фоновые задачи (Celery)
 """
+
 from celery import shared_task
 from django.core.mail import send_mail
 from django.conf import settings
@@ -32,7 +33,7 @@ def send_email_task(subject, message, recipient_list):
             message=message,
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=recipient_list,
-            fail_silently=True
+            fail_silently=True,
         )
     except Exception:
         # Ошибка отправки не должна валить задачу повторно бесконечно
@@ -64,14 +65,14 @@ def check_password_expiry():
             already = Notification.objects.filter(
                 recipient=user,
                 notification_type=NotificationType.PASSWORD_EXPIRING,
-                created_at__date=now.date()
+                created_at__date=now.date(),
             ).exists()
 
             if not already:
                 notify_password_expiring(user, days_left)
                 sent += 1
 
-    return f'Проверено паролей, отправлено уведомлений: {sent}'
+    return f"Проверено паролей, отправлено уведомлений: {sent}"
 
 
 @shared_task
@@ -90,9 +91,8 @@ def check_document_signing_deadlines():
 
     # Действующие токены (не использованные и не истёкшие)
     active_tokens = SigningToken.objects.filter(
-        used=False,
-        expires_at__gt=now
-    ).select_related('document', 'document__device')
+        used=False, expires_at__gt=now
+    ).select_related("document", "document__device")
 
     for token in active_tokens:
         doc = token.document
@@ -112,7 +112,7 @@ def check_document_signing_deadlines():
                     recipient=signer.user,
                     notification_type=NotificationType.DOCUMENT_SIGNING_SOON,
                     document_id=doc.id,
-                    created_at__date=now.date()
+                    created_at__date=now.date(),
                 ).exists()
                 if not existing:
                     notify_document_signing_soon(doc, signer.user)
@@ -120,9 +120,8 @@ def check_document_signing_deadlines():
 
     # Истёкшие токены — документы, чей срок подписания прошёл
     expired_tokens = SigningToken.objects.filter(
-        used=False,
-        expires_at__lte=now
-    ).select_related('document', 'document__device')
+        used=False, expires_at__lte=now
+    ).select_related("document", "document__device")
 
     for token in expired_tokens:
         doc = token.document
@@ -135,10 +134,10 @@ def check_document_signing_deadlines():
                 recipient=signer.user,
                 notification_type=NotificationType.DOCUMENT_SIGNING_EXPIRED,
                 document_id=doc.id,
-                created_at__date=now.date()
+                created_at__date=now.date(),
             ).exists()
             if not existing:
                 notify_document_signing_expired(doc, signer.user)
                 expired_sent += 1
 
-    return f'Скоро: {soon_sent}, просрочено: {expired_sent}'
+    return f"Скоро: {soon_sent}, просрочено: {expired_sent}"

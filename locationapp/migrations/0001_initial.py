@@ -7,22 +7,36 @@ class Migration(migrations.Migration):
 
     initial = True
 
-    dependencies = [
-    ]
+    dependencies = []
 
     operations = [
         migrations.CreateModel(
-            name='Location',
+            name="Location",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('building', models.CharField(max_length=200, verbose_name='Здание')),
-                ('floor', models.CharField(max_length=3, verbose_name='Этаж')),
-                ('place', models.CharField(help_text='опенспейс место 22', max_length=150, verbose_name='Место')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("building", models.CharField(max_length=200, verbose_name="Здание")),
+                ("floor", models.CharField(max_length=3, verbose_name="Этаж")),
+                (
+                    "place",
+                    models.CharField(
+                        help_text="опенспейс место 22",
+                        max_length=150,
+                        verbose_name="Место",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Локация',
-                'verbose_name_plural': 'Локации',
-                'unique_together': {('building', 'floor', 'place')},
+                "verbose_name": "Локация",
+                "verbose_name_plural": "Локации",
+                "unique_together": {("building", "floor", "place")},
             },
         ),
     ]

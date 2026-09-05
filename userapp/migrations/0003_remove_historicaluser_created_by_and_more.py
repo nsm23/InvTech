@@ -6,24 +6,24 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('userapp', '0002_alter_historicaluser_certificate_serial_and_more'),
+        ("userapp", "0002_alter_historicaluser_certificate_serial_and_more"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='historicaluser',
-            name='created_by',
+            model_name="historicaluser",
+            name="created_by",
         ),
         migrations.RemoveField(
-            model_name='historicaluser',
-            name='updated_by',
+            model_name="historicaluser",
+            name="updated_by",
         ),
         migrations.RemoveField(
-            model_name='user',
-            name='created_by',
+            model_name="user",
+            name="created_by",
         ),
         migrations.RemoveField(
-            model_name='user',
-            name='updated_by',
+            model_name="user",
+            name="updated_by",
         ),
     ]

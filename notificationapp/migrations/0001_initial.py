@@ -15,43 +15,164 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='NotificationSettings',
+            name="NotificationSettings",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('email_enabled', models.BooleanField(default=True, verbose_name='Email уведомления')),
-                ('in_app_enabled', models.BooleanField(default=True, verbose_name='В приложении')),
-                ('document_signing', models.BooleanField(default=True, verbose_name='Подписание документов')),
-                ('equipment_changes', models.BooleanField(default=True, verbose_name='Изменения оборудования')),
-                ('password_expiring', models.BooleanField(default=True, verbose_name='Срок пароля')),
-                ('new_users', models.BooleanField(default=True, verbose_name='Новые пользователи')),
-                ('user', models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name='notification_settings', to=settings.AUTH_USER_MODEL, verbose_name='Пользователь')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "email_enabled",
+                    models.BooleanField(default=True, verbose_name="Email уведомления"),
+                ),
+                (
+                    "in_app_enabled",
+                    models.BooleanField(default=True, verbose_name="В приложении"),
+                ),
+                (
+                    "document_signing",
+                    models.BooleanField(
+                        default=True, verbose_name="Подписание документов"
+                    ),
+                ),
+                (
+                    "equipment_changes",
+                    models.BooleanField(
+                        default=True, verbose_name="Изменения оборудования"
+                    ),
+                ),
+                (
+                    "password_expiring",
+                    models.BooleanField(default=True, verbose_name="Срок пароля"),
+                ),
+                (
+                    "new_users",
+                    models.BooleanField(
+                        default=True, verbose_name="Новые пользователи"
+                    ),
+                ),
+                (
+                    "user",
+                    models.OneToOneField(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="notification_settings",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Пользователь",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Настройки уведомлений',
-                'verbose_name_plural': 'Настройки уведомлений',
+                "verbose_name": "Настройки уведомлений",
+                "verbose_name_plural": "Настройки уведомлений",
             },
         ),
         migrations.CreateModel(
-            name='Notification',
+            name="Notification",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('notification_type', models.CharField(choices=[('DOCUMENT_SIGNING_REQUIRED', 'Требуется подписание документа'), ('DOCUMENT_SIGNING_SOON', 'Скоро истекает срок подписания'), ('DOCUMENT_SIGNING_EXPIRED', 'Срок подписания истёк'), ('DOCUMENT_SIGNED', 'Документ полностью подписан'), ('NEW_EQUIPMENT', 'Новое оборудование'), ('EQUIPMENT_STATUS_CHANGED', 'Изменение статуса оборудования'), ('EQUIPMENT_TO_REPAIR', 'Оборудование ушло в ремонт'), ('EQUIPMENT_FROM_REPAIR', 'Оборудование вернулось из ремонта'), ('EQUIPMENT_WRITEOFF', 'Оборудование списывается'), ('PASSWORD_EXPIRING', 'Срок пароля истекает'), ('NEW_USER', 'Новый пользователь в системе')], max_length=40, verbose_name='Тип уведомления')),
-                ('title', models.CharField(max_length=200, verbose_name='Заголовок')),
-                ('message', models.TextField(verbose_name='Сообщение')),
-                ('link', models.CharField(blank=True, max_length=500, verbose_name='Ссылка')),
-                ('device_id', models.IntegerField(blank=True, null=True, verbose_name='ID устройства')),
-                ('document_id', models.IntegerField(blank=True, null=True, verbose_name='ID документа')),
-                ('related_user_id', models.IntegerField(blank=True, null=True, verbose_name='ID связанного пользователя')),
-                ('is_read', models.BooleanField(default=False, verbose_name='Прочитано')),
-                ('read_at', models.DateTimeField(blank=True, null=True, verbose_name='Дата прочтения')),
-                ('created_at', models.DateTimeField(auto_now_add=True, verbose_name='Создано')),
-                ('recipient', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='notifications', to=settings.AUTH_USER_MODEL, verbose_name='Получатель')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "notification_type",
+                    models.CharField(
+                        choices=[
+                            (
+                                "DOCUMENT_SIGNING_REQUIRED",
+                                "Требуется подписание документа",
+                            ),
+                            ("DOCUMENT_SIGNING_SOON", "Скоро истекает срок подписания"),
+                            ("DOCUMENT_SIGNING_EXPIRED", "Срок подписания истёк"),
+                            ("DOCUMENT_SIGNED", "Документ полностью подписан"),
+                            ("NEW_EQUIPMENT", "Новое оборудование"),
+                            (
+                                "EQUIPMENT_STATUS_CHANGED",
+                                "Изменение статуса оборудования",
+                            ),
+                            ("EQUIPMENT_TO_REPAIR", "Оборудование ушло в ремонт"),
+                            (
+                                "EQUIPMENT_FROM_REPAIR",
+                                "Оборудование вернулось из ремонта",
+                            ),
+                            ("EQUIPMENT_WRITEOFF", "Оборудование списывается"),
+                            ("PASSWORD_EXPIRING", "Срок пароля истекает"),
+                            ("NEW_USER", "Новый пользователь в системе"),
+                        ],
+                        max_length=40,
+                        verbose_name="Тип уведомления",
+                    ),
+                ),
+                ("title", models.CharField(max_length=200, verbose_name="Заголовок")),
+                ("message", models.TextField(verbose_name="Сообщение")),
+                (
+                    "link",
+                    models.CharField(blank=True, max_length=500, verbose_name="Ссылка"),
+                ),
+                (
+                    "device_id",
+                    models.IntegerField(
+                        blank=True, null=True, verbose_name="ID устройства"
+                    ),
+                ),
+                (
+                    "document_id",
+                    models.IntegerField(
+                        blank=True, null=True, verbose_name="ID документа"
+                    ),
+                ),
+                (
+                    "related_user_id",
+                    models.IntegerField(
+                        blank=True, null=True, verbose_name="ID связанного пользователя"
+                    ),
+                ),
+                (
+                    "is_read",
+                    models.BooleanField(default=False, verbose_name="Прочитано"),
+                ),
+                (
+                    "read_at",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="Дата прочтения"
+                    ),
+                ),
+                (
+                    "created_at",
+                    models.DateTimeField(auto_now_add=True, verbose_name="Создано"),
+                ),
+                (
+                    "recipient",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="notifications",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Получатель",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Уведомление',
-                'verbose_name_plural': 'Уведомления',
-                'ordering': ['-created_at'],
-                'indexes': [models.Index(fields=['recipient', 'is_read'], name='notificatio_recipie_ce2f23_idx'), models.Index(fields=['created_at'], name='notificatio_created_3125c2_idx')],
+                "verbose_name": "Уведомление",
+                "verbose_name_plural": "Уведомления",
+                "ordering": ["-created_at"],
+                "indexes": [
+                    models.Index(
+                        fields=["recipient", "is_read"],
+                        name="notificatio_recipie_ce2f23_idx",
+                    ),
+                    models.Index(
+                        fields=["created_at"], name="notificatio_created_3125c2_idx"
+                    ),
+                ],
             },
         ),
     ]

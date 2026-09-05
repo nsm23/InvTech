@@ -9,8 +9,9 @@ class CertificateBackend(BaseBackend):
             return None
 
         try:
-            user = User.objects.get(certificate_serial=certificate_serial,
-                                    is_active=True)
+            user = User.objects.get(
+                certificate_serial=certificate_serial, is_active=True
+            )
             return user
         except User.DoesNotExist:
             return None

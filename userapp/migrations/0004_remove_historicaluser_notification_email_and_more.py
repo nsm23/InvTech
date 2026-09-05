@@ -6,31 +6,46 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('userapp', '0003_remove_historicaluser_created_by_and_more'),
+        ("userapp", "0003_remove_historicaluser_created_by_and_more"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='historicaluser',
-            name='notification_email',
+            model_name="historicaluser",
+            name="notification_email",
         ),
         migrations.RemoveField(
-            model_name='user',
-            name='notification_email',
+            model_name="user",
+            name="notification_email",
         ),
         migrations.AlterField(
-            model_name='historicaluser',
-            name='email',
-            field=models.EmailField(db_index=True, help_text='Прием уведомлений', max_length=254, verbose_name='Почтовый ящик'),
+            model_name="historicaluser",
+            name="email",
+            field=models.EmailField(
+                db_index=True,
+                help_text="Прием уведомлений",
+                max_length=254,
+                verbose_name="Почтовый ящик",
+            ),
         ),
         migrations.AlterField(
-            model_name='user',
-            name='certificate_file',
-            field=models.FileField(blank=True, null=True, upload_to='certificates/', verbose_name='Открытый ключ'),
+            model_name="user",
+            name="certificate_file",
+            field=models.FileField(
+                blank=True,
+                null=True,
+                upload_to="certificates/",
+                verbose_name="Открытый ключ",
+            ),
         ),
         migrations.AlterField(
-            model_name='user',
-            name='email',
-            field=models.EmailField(help_text='Прием уведомлений', max_length=254, unique=True, verbose_name='Почтовый ящик'),
+            model_name="user",
+            name="email",
+            field=models.EmailField(
+                help_text="Прием уведомлений",
+                max_length=254,
+                unique=True,
+                verbose_name="Почтовый ящик",
+            ),
         ),
     ]

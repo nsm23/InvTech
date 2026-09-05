@@ -1,99 +1,107 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from certapp.utils import extract_serial_from_certificate
 from .models import User
 
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
     list_display = (
-        'username',
-        'tab_number',
-        'email',
-        'first_name',
-        'last_name',
-        'is_admin',
-        'is_mol',
-        'is_active',
-        'certificate_serial',
-        'slug'
+        "username",
+        "tab_number",
+        "email",
+        "first_name",
+        "last_name",
+        "is_admin",
+        "is_mol",
+        "is_active",
+        "certificate_serial",
+        "slug",
     )
 
-    list_filter = ('is_admin',
-                   'is_mol',
-                   'is_active',
-                   'locations')
+    list_filter = ("is_admin", "is_mol", "is_active", "locations")
 
     search_fields = (
-        'tab_number',
-        'username',
-        'email',
-        'first_name',
-        'last_name',
-        'certificate_serial'
+        "tab_number",
+        "username",
+        "email",
+        "first_name",
+        "last_name",
+        "certificate_serial",
     )
 
-    filter_horizontal = ('locations', 'groups',
-                         'user_permissions')
-    readonly_fields = ('certificate_serial', 'slug',
-                       'password_changed_at',
-                       'last_login',
-                       'date_joined',
-                       'slug')
+    filter_horizontal = ("locations", "groups", "user_permissions")
+    readonly_fields = (
+        "certificate_serial",
+        "slug",
+        "password_changed_at",
+        "last_login",
+        "date_joined",
+        "slug",
+    )
 
     fieldsets = (
-        (None, {
-            'fields': ('username', 'password')
-        }),
-        ('Персональная информация', {
-            'fields': (
-                'first_name',
-                'last_name',
-                'email',
-                'tab_number',
-                'position',
-                'department',
-
-            )
-        }),
-        ('Локации и права', {
-            'fields': ('locations',
-                       'is_admin','is_mol',
-                       'is_active', 'is_staff')
-        }),
-        ('ЭЦП (КриптоПро)', {
-            'fields': ('certificate_file', 'certificate_serial'),
-            'classes': ('collapse',),  # свернуто
-            'description': 'Загрузите публичный сертификат пользователя в формате .cer'
-        }),
-        ('Безопасность', {
-            'fields': ('password_changed_at', 'last_login', 'date_joined'),
-            'classes': ('collapse',)
-        }),
-        ('Права доступа', {
-            'fields': ('groups', 'user_permissions'),
-            'classes': ('collapse',)
-        }),
+        (None, {"fields": ("username", "password")}),
+        (
+            "Персональная информация",
+            {
+                "fields": (
+                    "first_name",
+                    "last_name",
+                    "email",
+                    "tab_number",
+                    "position",
+                    "department",
+                )
+            },
+        ),
+        (
+            "Локации и права",
+            {"fields": ("locations", "is_admin", "is_mol", "is_active", "is_staff")},
+        ),
+        (
+            "ЭЦП (КриптоПро)",
+            {
+                "fields": ("certificate_file", "certificate_serial"),
+                "classes": ("collapse",),  # свернуто
+                "description": "Загрузите публичный сертификат пользователя в формате .cer",
+            },
+        ),
+        (
+            "Безопасность",
+            {
+                "fields": ("password_changed_at", "last_login", "date_joined"),
+                "classes": ("collapse",),
+            },
+        ),
+        (
+            "Права доступа",
+            {"fields": ("groups", "user_permissions"), "classes": ("collapse",)},
+        ),
     )
 
     # создании нового пользователя
     add_fieldsets = (
-        (None, {
-            'classes': ('wide',),
-            'fields': (
-                'username',
-                'password1',
-                'password2',
-                'first_name',
-                'last_name',
-                'slug',
-                'email',
-                'tab_number',
-                'locations',
-                'is_admin',
-                'is_mol',
-                'is_active',
-            )
-        }),
+        (
+            None,
+            {
+                "classes": ("wide",),
+                "fields": (
+                    "username",
+                    "password1",
+                    "password2",
+                    "first_name",
+                    "last_name",
+                    "slug",
+                    "email",
+                    "tab_number",
+                    "locations",
+                    "is_admin",
+                    "is_mol",
+                    "is_active",
+                ),
+            },
+        ),
     )
 
     def save_model(self, request, obj, form, change):

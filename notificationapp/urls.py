@@ -1,15 +1,20 @@
 """
 URL маршруты для уведомлений
 """
+
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 
 from .views import NotificationViewSet, NotificationSettingsViewSet
 
 router = DefaultRouter()
-router.register(r'notifications', NotificationViewSet, basename='notification')
-router.register(r'notification-settings', NotificationSettingsViewSet, basename='notification-settings')
+router.register(r"notifications", NotificationViewSet, basename="notification")
+router.register(
+    r"notification-settings",
+    NotificationSettingsViewSet,
+    basename="notification-settings",
+)
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path("", include(router.urls)),
 ]

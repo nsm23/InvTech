@@ -1,6 +1,7 @@
 """
 Сервис для создания уведомлений
 """
+
 from .models import Notification, NotificationType
 
 
@@ -9,11 +10,11 @@ def create_notification(
     notification_type: str,
     title: str,
     message: str,
-    link: str = '',
-    device_serial: str = '',
+    link: str = "",
+    device_serial: str = "",
     document_id: int = None,
-    related_user_tab: str = '',
-    send_email: bool = False
+    related_user_tab: str = "",
+    send_email: bool = False,
 ):
     """
     Создать уведомление
@@ -37,7 +38,7 @@ def create_notification(
         link=link,
         device_serial=device_serial,
         document_id=document_id,
-        related_user_tab=related_user_tab
+        related_user_tab=related_user_tab,
     )
 
     # Отправка email асинхронно через Celery
@@ -46,6 +47,7 @@ def create_notification(
     if send_email and recipient.email:
         try:
             from taskapp.tasks import send_email_task
+
             send_email_task.delay(
                 subject=title,
                 message=message,
@@ -62,14 +64,14 @@ def notify_document_signing_required(document, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.DOCUMENT_SIGNING_REQUIRED,
-        title='Требуется подписание документа',
-        message=f'Документ {document.get_doc_type_display()} '
-                f'на устройство {document.device.name} требует подписания.',
-        link=f'/documents/{document.id}/',
+        title="Требуется подписание документа",
+        message=f"Документ {document.get_doc_type_display()} "
+        f"на устройство {document.device.name} требует подписания.",
+        link=f"/documents/{document.id}/",
         device_serial=document.device.serial_number,
         document_id=document.id,
         related_user_tab=user.tab_number,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -78,13 +80,13 @@ def notify_document_signing_soon(document, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.DOCUMENT_SIGNING_SOON,
-        title='Скоро истекает срок подписания',
-        message=f'Срок подписания документа {document.get_doc_type_display()} '
-                f'на устройство {document.device.name} истекает. Пожалуйста, подпишите документ.',
-        link=f'/documents/{document.id}/',
+        title="Скоро истекает срок подписания",
+        message=f"Срок подписания документа {document.get_doc_type_display()} "
+        f"на устройство {document.device.name} истекает. Пожалуйста, подпишите документ.",
+        link=f"/documents/{document.id}/",
         device_serial=document.device.serial_number,
         document_id=document.id,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -93,12 +95,12 @@ def notify_document_signing_expired(document, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.DOCUMENT_SIGNING_EXPIRED,
-        title='Срок подписания истёк',
-        message=f'Срок подписания документа {document.get_doc_type_display()} '
-                f'на устройство {document.device.name} истёк.',
-        link=f'/documents/{document.id}/',
+        title="Срок подписания истёк",
+        message=f"Срок подписания документа {document.get_doc_type_display()} "
+        f"на устройство {document.device.name} истёк.",
+        link=f"/documents/{document.id}/",
         device_serial=document.device.serial_number,
-        document_id=document.id
+        document_id=document.id,
     )
 
 
@@ -107,13 +109,13 @@ def notify_document_signed(document, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.DOCUMENT_SIGNED,
-        title='Документ подписан',
-        message=f'Документ {document.get_doc_type_display()} '
-                f'на устройство {document.device.name} успешно подписан.',
-        link=f'/documents/{document.id}/',
+        title="Документ подписан",
+        message=f"Документ {document.get_doc_type_display()} "
+        f"на устройство {document.device.name} успешно подписан.",
+        link=f"/documents/{document.id}/",
         device_serial=document.device.serial_number,
         document_id=document.id,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -122,11 +124,11 @@ def notify_new_equipment(device, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.NEW_EQUIPMENT,
-        title='Новое оборудование',
-        message=f'За вами закреплено новое оборудование: {device.name}',
-        link=f'/devices/{device.serial_number}/',
+        title="Новое оборудование",
+        message=f"За вами закреплено новое оборудование: {device.name}",
+        link=f"/devices/{device.serial_number}/",
         device_serial=device.serial_number,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -135,11 +137,11 @@ def notify_equipment_status_changed(device, user, old_status, new_status):
     create_notification(
         recipient=user,
         notification_type=NotificationType.EQUIPMENT_STATUS_CHANGED,
-        title='Изменён статус оборудования',
-        message=f'Оборудование {device.name} изменило статус: '
-                f'{old_status} → {new_status}',
-        link=f'/devices/{device.serial_number}/',
-        device_serial=device.serial_number
+        title="Изменён статус оборудования",
+        message=f"Оборудование {device.name} изменило статус: "
+        f"{old_status} → {new_status}",
+        link=f"/devices/{device.serial_number}/",
+        device_serial=device.serial_number,
     )
 
 
@@ -148,11 +150,11 @@ def notify_equipment_to_repair(device, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.EQUIPMENT_TO_REPAIR,
-        title='Оборудование в ремонте',
-        message=f'Оборудование {device.name} передано в ремонт.',
-        link=f'/devices/{device.serial_number}/',
+        title="Оборудование в ремонте",
+        message=f"Оборудование {device.name} передано в ремонт.",
+        link=f"/devices/{device.serial_number}/",
         device_serial=device.serial_number,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -161,11 +163,11 @@ def notify_equipment_from_repair(device, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.EQUIPMENT_FROM_REPAIR,
-        title='Оборудование вернулось из ремонта',
-        message=f'Оборудование {device.name} вернулось из ремонта.',
-        link=f'/devices/{device.serial_number}/',
+        title="Оборудование вернулось из ремонта",
+        message=f"Оборудование {device.name} вернулось из ремонта.",
+        link=f"/devices/{device.serial_number}/",
         device_serial=device.serial_number,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -174,11 +176,11 @@ def notify_equipment_writeoff(device, user):
     create_notification(
         recipient=user,
         notification_type=NotificationType.EQUIPMENT_WRITEOFF,
-        title='Оборудование на списании',
-        message=f'Оборудование {device.name} находится на списании.',
-        link=f'/devices/{device.serial_number}/',
+        title="Оборудование на списании",
+        message=f"Оборудование {device.name} находится на списании.",
+        link=f"/devices/{device.serial_number}/",
         device_serial=device.serial_number,
-        send_email=True
+        send_email=True,
     )
 
 
@@ -187,10 +189,10 @@ def notify_password_expiring(user, days_left: int):
     create_notification(
         recipient=user,
         notification_type=NotificationType.PASSWORD_EXPIRING,
-        title='Срок пароля истекает',
-        message=f'Срок действия пароля истекает через {days_left} дней. '
-                f'Пожалуйста, смените пароль.',
-        link='/profile/'
+        title="Срок пароля истекает",
+        message=f"Срок действия пароля истекает через {days_left} дней. "
+        f"Пожалуйста, смените пароль.",
+        link="/profile/",
     )
 
 
@@ -199,8 +201,8 @@ def notify_new_user(admin, new_user):
     create_notification(
         recipient=admin,
         notification_type=NotificationType.NEW_USER,
-        title='Новый пользователь',
-        message=f'В системе зарегистрирован новый пользователь: '
-                f'{new_user.get_full_name()} ({new_user.tab_number})',
-        related_user_tab=new_user.tab_number
+        title="Новый пользователь",
+        message=f"В системе зарегистрирован новый пользователь: "
+        f"{new_user.get_full_name()} ({new_user.tab_number})",
+        related_user_tab=new_user.tab_number,
     )

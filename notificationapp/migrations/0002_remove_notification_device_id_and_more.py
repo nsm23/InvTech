@@ -6,26 +6,36 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('notificationapp', '0001_initial'),
+        ("notificationapp", "0001_initial"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='notification',
-            name='device_id',
+            model_name="notification",
+            name="device_id",
         ),
         migrations.RemoveField(
-            model_name='notification',
-            name='related_user_id',
+            model_name="notification",
+            name="related_user_id",
         ),
         migrations.AddField(
-            model_name='notification',
-            name='device_serial',
-            field=models.CharField(blank=True, db_index=True, max_length=30, verbose_name='Серийный номер устройства'),
+            model_name="notification",
+            name="device_serial",
+            field=models.CharField(
+                blank=True,
+                db_index=True,
+                max_length=30,
+                verbose_name="Серийный номер устройства",
+            ),
         ),
         migrations.AddField(
-            model_name='notification',
-            name='related_user_tab',
-            field=models.CharField(blank=True, db_index=True, max_length=8, verbose_name='Табельный номер пользователя'),
+            model_name="notification",
+            name="related_user_tab",
+            field=models.CharField(
+                blank=True,
+                db_index=True,
+                max_length=8,
+                verbose_name="Табельный номер пользователя",
+            ),
         ),
     ]

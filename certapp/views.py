@@ -12,31 +12,36 @@ class CertificateLoginView(APIView):
     # Исключаем из генерации схемы - нестандартный эндпоинт
     schema = None
 
-
     def post(self, request):
-        certificate_serial = request.data.get('certificate_serial')
+        certificate_serial = request.data.get("certificate_serial")
 
         if not certificate_serial:
-            return Response({'error': 'Сертификат не обнаружен'},
-                            status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "Сертификат не обнаружен"}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         backend = CertificateBackend()
         user = backend.authenticate(request, certificate_serial=certificate_serial)
 
         if not user:
-            return Response({'error': 'Пользователь с таким сертификатом не найден'},
-                            status=status.HTTP_401_UNAUTHORIZED)
+            return Response(
+                {"error": "Пользователь с таким сертификатом не найден"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
         refresh = RefreshToken.for_user(user)
-        locations = user.locations.all().values('city', 'building', 'floor', 'place')
+        locations = user.locations.all().values("city", "building", "floor", "place")
 
         return Response(
-            {'refresh': str(refresh),
-                         'access': str(refresh.access_token),
-                         'user': {'full_name': user.get_full_name(),
-                                  'tab_number': user.tab_number,
-                                  'email': user.email,
-                                  'is_admin': user.is_admin,
-                                  'locations': list(locations)}
-                         }
+            {
+                "refresh": str(refresh),
+                "access": str(refresh.access_token),
+                "user": {
+                    "full_name": user.get_full_name(),
+                    "tab_number": user.tab_number,
+                    "email": user.email,
+                    "is_admin": user.is_admin,
+                    "locations": list(locations),
+                },
+            }
         )

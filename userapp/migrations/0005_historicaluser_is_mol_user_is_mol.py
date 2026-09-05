@@ -6,18 +6,22 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('userapp', '0004_remove_historicaluser_notification_email_and_more'),
+        ("userapp", "0004_remove_historicaluser_notification_email_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='historicaluser',
-            name='is_mol',
-            field=models.BooleanField(default=False, verbose_name='Материально ответственное лицо'),
+            model_name="historicaluser",
+            name="is_mol",
+            field=models.BooleanField(
+                default=False, verbose_name="Материально ответственное лицо"
+            ),
         ),
         migrations.AddField(
-            model_name='user',
-            name='is_mol',
-            field=models.BooleanField(default=False, verbose_name='Материально ответственное лицо'),
+            model_name="user",
+            name="is_mol",
+            field=models.BooleanField(
+                default=False, verbose_name="Материально ответственное лицо"
+            ),
         ),
     ]

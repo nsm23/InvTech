@@ -2,6 +2,6 @@ from django.apps import AppConfig
 
 
 class DocappConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'docapp'
-    verbose_name = 'Документы'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "docapp"
+    verbose_name = "Документы"

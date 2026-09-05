@@ -6,18 +6,30 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('userapp', '0001_initial'),
+        ("userapp", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='historicaluser',
-            name='certificate_serial',
-            field=models.CharField(blank=True, db_index=True, max_length=300, null=True, verbose_name='Серийный номер'),
+            model_name="historicaluser",
+            name="certificate_serial",
+            field=models.CharField(
+                blank=True,
+                db_index=True,
+                max_length=300,
+                null=True,
+                verbose_name="Серийный номер",
+            ),
         ),
         migrations.AlterField(
-            model_name='user',
-            name='certificate_serial',
-            field=models.CharField(blank=True, max_length=300, null=True, unique=True, verbose_name='Серийный номер'),
+            model_name="user",
+            name="certificate_serial",
+            field=models.CharField(
+                blank=True,
+                max_length=300,
+                null=True,
+                unique=True,
+                verbose_name="Серийный номер",
+            ),
         ),
     ]

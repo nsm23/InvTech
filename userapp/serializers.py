@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.utils import timezone
 from locationapp.models import Location
 from .models import User
 
@@ -9,53 +10,53 @@ class LocationSerializer(serializers.ModelSerializer):
         fields = ["building", "floor", "place"]
 
 
-def get_full_name(obj):
-    return obj.get_full_name()
-
-
 class UserSerializer(serializers.ModelSerializer):
-    full_name =serializers.SerializerMethodField()
+    full_name = serializers.SerializerMethodField()
     locations = LocationSerializer(many=True, read_only=True)
     locations_ids = serializers.PrimaryKeyRelatedField(
-        source='locations',
+        source="locations",
         queryset=Location.objects.all(),
         many=True,
         write_only=True,
-        required=False
+        required=False,
     )
+
+    def get_full_name(self, obj):
+        return obj.get_full_name()
 
     class Meta:
         model = User
         fields = [
-            'username',
-            'email',
-            'first_name',
-            'last_name',
-            'full_name',
-            'tab_number',
-            'slug',
-            'position',
-            'department',
-            'locations',
-            'locations_ids',
-            'is_admin',
-            'is_active',
-            'certificate_serial',
-            'password_changed_at',
-            'last_login',
-            'date_joined',
-            'created_at',
-            'updated_at',
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "full_name",
+            "tab_number",
+            "slug",
+            "position",
+            "department",
+            "locations",
+            "locations_ids",
+            "is_admin",
+            "is_active",
+            "certificate_serial",
+            "password_changed_at",
+            "last_login",
+            "date_joined",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = [
-            'slug',
-            'certificate_serial',
-            'password_changed_at',
-            'last_login',
-            'date_joined',
-            'created_at',
-            'updated_at',
+            "slug",
+            "certificate_serial",
+            "password_changed_at",
+            "last_login",
+            "date_joined",
+            "created_at",
+            "updated_at",
         ]
+
     def create(self, validated_data):
         locations = validated_data.pop("locations", [])
         password = validated_data.pop("password", None)
@@ -66,6 +67,7 @@ class UserSerializer(serializers.ModelSerializer):
             user.set_password(password)
         else:
             user.generate_password()
+        user.password_changed_at = timezone.now()
 
         if locations:
             user.locations.set(locations)
@@ -82,6 +84,7 @@ class UserSerializer(serializers.ModelSerializer):
 
         if password:
             instance.set_password(password)
+            instance.password_changed_at = timezone.now()
         if locations:
             instance.locations.set(locations)
 
@@ -91,7 +94,7 @@ class UserSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         """Динамические поля для просмотра взависимости от прав"""
         data = super().to_representation(instance)
-        request = self.context.get('request')
+        request = self.context.get("request")
 
         if not request or not request.user or not request.user.is_authenticated:
             return {}
@@ -99,6 +102,9 @@ class UserSerializer(serializers.ModelSerializer):
         if request.user.is_admin or request.user.is_staff:
             return data
 
+        # Свой профиль — полные данные, чужие — только базовые поля
+        if instance == request.user:
+            return data
+
         allowed_fields = ["full_name", "tab_number", "email"]
         return {key: value for key, value in data.items() if key in allowed_fields}
-

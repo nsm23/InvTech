@@ -6,27 +6,29 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('locationapp', '0001_initial'),
+        ("locationapp", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterUniqueTogether(
-            name='location',
+            name="location",
             unique_together=set(),
         ),
         migrations.AddField(
-            model_name='location',
-            name='city',
-            field=models.CharField(default='Moscow', max_length=100, verbose_name='Город'),
+            model_name="location",
+            name="city",
+            field=models.CharField(
+                default="Moscow", max_length=100, verbose_name="Город"
+            ),
             preserve_default=False,
         ),
         migrations.AddField(
-            model_name='location',
-            name='street',
-            field=models.CharField(blank=True, max_length=200, verbose_name='Улица'),
+            model_name="location",
+            name="street",
+            field=models.CharField(blank=True, max_length=200, verbose_name="Улица"),
         ),
         migrations.AlterUniqueTogether(
-            name='location',
-            unique_together={('city', 'street', 'building', 'floor', 'place')},
+            name="location",
+            unique_together={("city", "street", "building", "floor", "place")},
         ),
     ]

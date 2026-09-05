@@ -29,35 +29,33 @@ class DeviceViewSet(viewsets.ModelViewSet):
     """
     ViewSet для управления оборудованием.
     """
+
     queryset = Device.objects.all().select_related(
-        'mol',
-        'assigned_to',
-        'location',
-        'created_by'
+        "mol", "assigned_to", "location", "created_by"
     )
-    lookup_field = 'serial_number'
+    lookup_field = "serial_number"
 
     permission_classes = [IsAuthenticated]
 
     def get_serializer_class(self):
-        if self.action == 'list':
+        if self.action == "list":
             return DeviceListSerializer
         return DeviceSerializer
 
     def get_permissions(self):
-        if self.action == 'create':
+        if self.action == "create":
             return [IsAuthenticated(), IsAdminUser()]
 
-        if self.action == 'destroy':
+        if self.action == "destroy":
             return [IsAuthenticated(), DeleteDevice()]
 
-        if self.action in ['assign_to_user', 'return_to_pvh']:
+        if self.action in ["assign_to_user", "return_to_pvh"]:
             return [IsAuthenticated(), CanAssignedDevice()]
 
-        if self.action in ['update', 'partial_update', 'change_status']:
+        if self.action in ["update", "partial_update", "change_status"]:
             return [IsAuthenticated(), IsAdminOrMOL()]
 
-        if self.action in ['list', 'retrieve']:
+        if self.action in ["list", "retrieve"]:
             return [IsAuthenticated(), IsAdminOrMOLOrOwner()]
 
         return [IsAuthenticated(), IsAdminOrMOL()]
@@ -72,7 +70,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
     # ==================== ОСНОВНЫЕ ДЕЙСТВИЯ ====================
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=["post"])
     def assign_to_user(self, request, serial_number=None):
         """
         Выдать оборудование пользователю.
@@ -81,29 +79,27 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
         if device.status == DeviceStatus.WRITTEN_OFF:
             return Response(
-                {'error': 'Оборудование списано.'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Оборудование списано."}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        tab_number = request.data.get('tab_number')
+        tab_number = request.data.get("tab_number")
         if not tab_number:
             return Response(
-                {'error': 'Не указан табельный номер'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан табельный номер"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
             user = User.objects.get(tab_number=tab_number)
         except User.DoesNotExist:
             return Response(
-                {'error': f'Пользователь с табельным номером {tab_number} не найден'},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": f"Пользователь с табельным номером {tab_number} не найден"},
+                status=status.HTTP_404_NOT_FOUND,
             )
 
         if not user.get_location():
             return Response(
-                {'error': 'Не указана локация'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указана локация"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         device.assign_to_user(user)
@@ -111,16 +107,18 @@ class DeviceViewSet(viewsets.ModelViewSet):
         # Уведомляем пользователя о новом закреплённом оборудовании
         notify_new_equipment(device, user)
 
-        return Response({
-            'status': 'success',
-            'message': f'Оборудование выдано пользователю {user.get_full_name()} ({user.tab_number})',
-            'device_serial': device.serial_number,
-            'assigned_to': user.tab_number,
-            'assigned_to_full_name': user.get_full_name(),
-            'new_status': device.status
-        })
+        return Response(
+            {
+                "status": "success",
+                "message": f"Оборудование выдано пользователю {user.get_full_name()} ({user.tab_number})",
+                "device_serial": device.serial_number,
+                "assigned_to": user.tab_number,
+                "assigned_to_full_name": user.get_full_name(),
+                "new_status": device.status,
+            }
+        )
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=["post"])
     def return_to_pvh(self, request, serial_number=None):
         """
         Вернуть оборудование на ПВХ.
@@ -129,20 +127,19 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
         if device.status == DeviceStatus.WRITTEN_OFF:
             return Response(
-                {'error': 'Оборудование списано.'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Оборудование списано."}, status=status.HTTP_400_BAD_REQUEST
             )
 
         if not device.mol:
             return Response(
-                {'error': 'Не указан МОЛ, невозможно вернуть на ПВХ'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан МОЛ, невозможно вернуть на ПВХ"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if not device.mol.get_location():
             return Response(
-                {'error': f'У МОЛ {device.mol.get_full_name()} не указана локация'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": f"У МОЛ {device.mol.get_full_name()} не указана локация"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Уведомляем пользователя о возврате на ПВХ
@@ -150,61 +147,61 @@ class DeviceViewSet(viewsets.ModelViewSet):
         old_status = device.get_status_display()
         device.return_to_pvh()
         if previous_user:
-            notify_equipment_status_changed(
-                device,
-                previous_user,
-                old_status,
-                'ПВХ'
-            )
+            notify_equipment_status_changed(device, previous_user, old_status, "ПВХ")
 
-        return Response({
-            'status': 'success',
-            'message': 'Оборудование возвращено на ПВХ',
-            'device_serial': device.serial_number,
-            'mol': device.mol.tab_number if device.mol else None,
-            'mol_full_name': device.mol.get_full_name() if device.mol else None,
-            'location': str(device.location) if device.location else None,
-            'new_status': device.status
-        })
+        return Response(
+            {
+                "status": "success",
+                "message": "Оборудование возвращено на ПВХ",
+                "device_serial": device.serial_number,
+                "mol": device.mol.tab_number if device.mol else None,
+                "mol_full_name": device.mol.get_full_name() if device.mol else None,
+                "location": str(device.location) if device.location else None,
+                "new_status": device.status,
+            }
+        )
 
-    @action(detail=True, methods=['post'])
+    @action(detail=True, methods=["post"])
     def change_status(self, request, serial_number=None):
         """
         Сменить статус оборудования.
         """
         device = self.get_object()
-        new_status = request.data.get('status')
+        new_status = request.data.get("status")
 
         if not new_status:
             return Response(
-                {'error': 'Не указан статус'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан статус"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         if new_status not in DeviceStatus.values:
             return Response(
-                {'error': f'Недопустимый статус. Доступны: {list(DeviceStatus.values)}'},
-                status=status.HTTP_400_BAD_REQUEST
+                {
+                    "error": f"Недопустимый статус. Доступны: {list(DeviceStatus.values)}"
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if device.status == new_status:
-            return Response({
-                'warning': f'Оборудование уже в статусе {device.get_status_display()}',
-                'device_serial': device.serial_number,
-                'current_status': device.status
-            })
+            return Response(
+                {
+                    "warning": f"Оборудование уже в статусе {device.get_status_display()}",
+                    "device_serial": device.serial_number,
+                    "current_status": device.status,
+                }
+            )
 
         if new_status == DeviceStatus.ASSIGNED and not device.assigned_to:
             return Response(
-                {'error': 'Нельзя перевести в "Закреплен" без указания пользователя'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": 'Нельзя перевести в "Закреплен" без указания пользователя'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         if new_status in [DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF]:
             if not request.user.is_admin:
                 return Response(
-                    {'error': 'Только администратор может списывать оборудование'},
-                    status=status.HTTP_403_FORBIDDEN
+                    {"error": "Только администратор может списывать оборудование"},
+                    status=status.HTTP_403_FORBIDDEN,
                 )
 
         if new_status == DeviceStatus.WRITTEN_OFF:
@@ -216,7 +213,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 user_location = device.assigned_to.get_location()
                 if user_location:
                     device.location = user_location
-            elif new_status in [DeviceStatus.PVH, DeviceStatus.REPAIR, DeviceStatus.RESERVED]:
+            elif new_status in [
+                DeviceStatus.PVH,
+                DeviceStatus.REPAIR,
+                DeviceStatus.RESERVED,
+            ]:
                 if device.mol:
                     mol_location = device.mol.get_location()
                     if mol_location:
@@ -236,47 +237,51 @@ class DeviceViewSet(viewsets.ModelViewSet):
         # Отдельные уведомления для ремонта и списания
         if new_status == DeviceStatus.REPAIR and recipient:
             notify_equipment_to_repair(device, recipient)
-        elif old_status == DeviceStatus.REPAIR and new_status != DeviceStatus.REPAIR and recipient:
+        elif (
+            old_status == DeviceStatus.REPAIR
+            and new_status != DeviceStatus.REPAIR
+            and recipient
+        ):
             notify_equipment_from_repair(device, recipient)
-        elif new_status in (DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF) and recipient:
+        elif (
+            new_status in (DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF)
+            and recipient
+        ):
             notify_equipment_writeoff(device, recipient)
 
-        return Response({
-            'status': 'success',
-            'message': f'Статус изменен на {device.get_status_display()}',
-            'device_serial': device.serial_number,
-            'new_status': device.status,
-            'location': str(device.location) if device.location else None
-        })
+        return Response(
+            {
+                "status": "success",
+                "message": f"Статус изменен на {device.get_status_display()}",
+                "device_serial": device.serial_number,
+                "new_status": device.status,
+                "location": str(device.location) if device.location else None,
+            }
+        )
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def my_devices(self, request):
         """
         Получить список оборудования, закрепленного за текущим пользователем.
         """
         user = request.user
-        devices = Device.objects.filter(
-            assigned_to=user,
-            is_active=True
-        ).exclude(status=DeviceStatus.WRITTEN_OFF).select_related(
-            'mol',
-            'location'
+        devices = (
+            Device.objects.filter(assigned_to=user, is_active=True)
+            .exclude(status=DeviceStatus.WRITTEN_OFF)
+            .select_related("mol", "location")
         )
 
         serializer = DeviceListSerializer(devices, many=True)
 
-        return Response({
-            'count': devices.count(),
-            'results': serializer.data
-        })
+        return Response({"count": devices.count(), "results": serializer.data})
 
-    @action(detail=True, methods=['get'])
+    @action(detail=True, methods=["get"])
     def history(self, request, serial_number=None):
         """
         История изменений оборудования.
         """
         device = self.get_object()
-        history_records = device.history.all().order_by('-history_date')
+        history_records = device.history.all().order_by("-history_date")
 
         data = []
         for record in history_records:
@@ -284,38 +289,48 @@ class DeviceViewSet(viewsets.ModelViewSet):
             if record.prev_record:
                 diff = record.diff_against(record.prev_record)
                 changes = {
-                    'changed_fields': diff.changed_fields,
-                    'old_values': diff.old_record.__dict__ if diff.old_record else None,
-                    'new_values': diff.new_record.__dict__ if diff.new_record else None,
+                    "changed_fields": diff.changed_fields,
+                    "old_values": diff.old_record.__dict__ if diff.old_record else None,
+                    "new_values": diff.new_record.__dict__ if diff.new_record else None,
                 }
 
-            data.append({
-                'date': record.history_date,
-                'user': record.history_user.get_full_name() if record.history_user else 'Система',
-                'user_tab': record.history_user.tab_number if record.history_user else None,
-                'type': record.get_history_type_display(),
-                'changes': changes
-            })
+            data.append(
+                {
+                    "date": record.history_date,
+                    "user": (
+                        record.history_user.get_full_name()
+                        if record.history_user
+                        else "Система"
+                    ),
+                    "user_tab": (
+                        record.history_user.tab_number if record.history_user else None
+                    ),
+                    "type": record.get_history_type_display(),
+                    "changes": changes,
+                }
+            )
 
-        return Response({
-            'device_serial': device.serial_number,
-            'inventory_number': device.inventory_number,
-            'count': len(data),
-            'history': data
-        })
+        return Response(
+            {
+                "device_serial": device.serial_number,
+                "inventory_number": device.inventory_number,
+                "count": len(data),
+                "history": data,
+            }
+        )
 
     # ==================== ТОЧНЫЙ ПОИСК ====================
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_serial(self, request):
         """
         Точный поиск по серийному номеру
         """
-        serial = request.query_params.get('serial')
+        serial = request.query_params.get("serial")
         if not serial:
             return Response(
-                {'error': 'Не указан серийный номер'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан серийный номер"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -324,20 +339,20 @@ class DeviceViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
         except Device.DoesNotExist:
             return Response(
-                {'error': f'Оборудование с серийным номером {serial} не найдено'},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": f"Оборудование с серийным номером {serial} не найдено"},
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_inventory(self, request):
         """
         Точный поиск по инвентарному номеру.
         """
-        inventory = request.query_params.get('inventory')
+        inventory = request.query_params.get("inventory")
         if not inventory:
             return Response(
-                {'error': 'Не указан инвентарный номер'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан инвентарный номер"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -346,13 +361,13 @@ class DeviceViewSet(viewsets.ModelViewSet):
             return Response(serializer.data)
         except Device.DoesNotExist:
             return Response(
-                {'error': f'Оборудование с инвентарным номером {inventory} не найдено'},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": f"Оборудование с инвентарным номером {inventory} не найдено"},
+                status=status.HTTP_404_NOT_FOUND,
             )
 
     # ==================== ЧАСТИЧНЫЙ ПОИСК ====================
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_serial_contains(self, request):
         """
         Частичный поиск по серийному номеру. Поддерживает:
@@ -361,57 +376,53 @@ class DeviceViewSet(viewsets.ModelViewSet):
         - *1234-> заканчивается на 1234
         - *1234* -> содержит 1234
         """
-        query = request.query_params.get('q', '').strip()
+        query = request.query_params.get("q", "").strip()
         if not query:
             return Response(
-                {'error': 'Не указан поисковый запрос (q)'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан поисковый запрос (q)"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Определяем тип поиска
-        if query.startswith('*') and query.endswith('*'):
+        if query.startswith("*") and query.endswith("*"):
             # *1234* -> содержит
-            clean_query = query.strip('*')
+            clean_query = query.strip("*")
             devices = Device.objects.filter(
-                serial_number__icontains=clean_query,
-                is_active=True
+                serial_number__icontains=clean_query, is_active=True
             )
-        elif query.startswith('*'):
+        elif query.startswith("*"):
             # *1234 -> заканчивается на
-            clean_query = query.lstrip('*')
+            clean_query = query.lstrip("*")
             devices = Device.objects.filter(
-                serial_number__endswith=clean_query,
-                is_active=True
+                serial_number__endswith=clean_query, is_active=True
             )
-        elif query.endswith('*'):
+        elif query.endswith("*"):
             # 1234* -> начинается с
-            clean_query = query.rstrip('*')
+            clean_query = query.rstrip("*")
             devices = Device.objects.filter(
-                serial_number__startswith=clean_query,
-                is_active=True
+                serial_number__startswith=clean_query, is_active=True
             )
         else:
             # 1234 -> содержит (как самый частый вариант)
             devices = Device.objects.filter(
-                serial_number__icontains=query,
-                is_active=True
+                serial_number__icontains=query, is_active=True
             )
 
         if not devices.exists():
-            return Response({
-                'count': 0,
-                'results': [],
-                'message': f'По запросу "{query}" ничего не найдено'
-            })
+            return Response(
+                {
+                    "count": 0,
+                    "results": [],
+                    "message": f'По запросу "{query}" ничего не найдено',
+                }
+            )
 
         serializer = DeviceListSerializer(devices, many=True)
-        return Response({
-            'count': devices.count(),
-            'query': query,
-            'results': serializer.data
-        })
+        return Response(
+            {"count": devices.count(), "query": query, "results": serializer.data}
+        )
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_inventory_contains(self, request):
         """
         Частичный поиск по инвентарному номеру. Поддерживает:
@@ -420,90 +431,84 @@ class DeviceViewSet(viewsets.ModelViewSet):
         - *12 -> заканчивается на 12
         - *12* -> содержит 12
         """
-        query = request.query_params.get('q', '').strip()
+        query = request.query_params.get("q", "").strip()
         if not query:
             return Response(
-                {'error': 'Не указан поисковый запрос (q)'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан поисковый запрос (q)"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         # Определяем тип поиска
-        if query.startswith('*') and query.endswith('*'):
-            clean_query = query.strip('*')
+        if query.startswith("*") and query.endswith("*"):
+            clean_query = query.strip("*")
             devices = Device.objects.filter(
-                inventory_number__icontains=clean_query,
-                is_active=True
+                inventory_number__icontains=clean_query, is_active=True
             )
-        elif query.startswith('*'):
-            clean_query = query.lstrip('*')
+        elif query.startswith("*"):
+            clean_query = query.lstrip("*")
             devices = Device.objects.filter(
-                inventory_number__endswith=clean_query,
-                is_active=True
+                inventory_number__endswith=clean_query, is_active=True
             )
-        elif query.endswith('*'):
-            clean_query = query.rstrip('*')
+        elif query.endswith("*"):
+            clean_query = query.rstrip("*")
             devices = Device.objects.filter(
-                inventory_number__startswith=clean_query,
-                is_active=True
+                inventory_number__startswith=clean_query, is_active=True
             )
         else:
             devices = Device.objects.filter(
-                inventory_number__icontains=query,
-                is_active=True
+                inventory_number__icontains=query, is_active=True
             )
 
         if not devices.exists():
-            return Response({
-                'count': 0,
-                'results': [],
-                'message': f'По запросу "{query}" ничего не найдено'
-            })
+            return Response(
+                {
+                    "count": 0,
+                    "results": [],
+                    "message": f'По запросу "{query}" ничего не найдено',
+                }
+            )
 
         serializer = DeviceListSerializer(devices, many=True)
-        return Response({
-            'count': devices.count(),
-            'query': query,
-            'results': serializer.data
-        })
+        return Response(
+            {"count": devices.count(), "query": query, "results": serializer.data}
+        )
 
     # ==================== ПОИСК ПО АРМ И ПОЛЬЗОВАТЕЛЮ ====================
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_arm(self, request):
         """
         Поиск оборудования по АРМ (частичное совпадение)
         """
-        arm = request.query_params.get('arm')
+        arm = request.query_params.get("arm")
         if not arm:
             return Response(
-                {'error': 'Не указан АРМ'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан АРМ"}, status=status.HTTP_400_BAD_REQUEST
             )
 
         devices = Device.objects.filter(arm__icontains=arm, is_active=True)
         if not devices.exists():
-            return Response({
-                'count': 0,
-                'results': [],
-                'message': f'По АРМ "{arm}" ничего не найдено'
-            })
+            return Response(
+                {
+                    "count": 0,
+                    "results": [],
+                    "message": f'По АРМ "{arm}" ничего не найдено',
+                }
+            )
 
         serializer = DeviceListSerializer(devices, many=True)
-        return Response({
-            'count': devices.count(),
-            'results': serializer.data
-        })
+        return Response({"count": devices.count(), "results": serializer.data})
 
-    @action(detail=False, methods=['get'])
+    @action(detail=False, methods=["get"])
     def by_user(self, request):
         """
         Поиск оборудования по табельному номеру пользователя.
         """
-        tab_number = request.query_params.get('tab_number')
+        tab_number = request.query_params.get("tab_number")
         if not tab_number:
             return Response(
-                {'error': 'Не указан табельный номер'},
-                status=status.HTTP_400_BAD_REQUEST
+                {"error": "Не указан табельный номер"},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         try:
@@ -511,17 +516,19 @@ class DeviceViewSet(viewsets.ModelViewSet):
             devices = Device.objects.filter(assigned_to=user, is_active=True)
 
             serializer = DeviceListSerializer(devices, many=True)
-            return Response({
-                'user': {
-                    'tab_number': user.tab_number,
-                    'full_name': user.get_full_name(),
-                    'email': user.email,
-                },
-                'count': devices.count(),
-                'results': serializer.data
-            })
+            return Response(
+                {
+                    "user": {
+                        "tab_number": user.tab_number,
+                        "full_name": user.get_full_name(),
+                        "email": user.email,
+                    },
+                    "count": devices.count(),
+                    "results": serializer.data,
+                }
+            )
         except User.DoesNotExist:
             return Response(
-                {'error': f'Пользователь с табельным номером {tab_number} не найден'},
-                status=status.HTTP_404_NOT_FOUND
+                {"error": f"Пользователь с табельным номером {tab_number} не найден"},
+                status=status.HTTP_404_NOT_FOUND,
             )

@@ -10,59 +10,184 @@ class Migration(migrations.Migration):
     initial = True
 
     dependencies = [
-        ('devices', '0002_alter_device_status_alter_historicaldevice_status'),
+        ("devices", "0002_alter_device_status_alter_historicaldevice_status"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='Document',
+            name="Document",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('doc_type', models.CharField(choices=[('ACT_TRANSFER', 'Акт приёма-передачи'), ('ACT_WRITEOFF', 'Акт списания')], max_length=20, verbose_name='Тип документа')),
-                ('status', models.CharField(choices=[('DRAFT', 'Черновик'), ('PENDING_USER', 'Ожидает подписи пользователя'), ('PENDING_MOL', 'Ожидает подписи МОЛ'), ('COMPLETED', 'Подписан'), ('REJECTED', 'Отклонён')], default='DRAFT', max_length=20, verbose_name='Статус')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('created_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='created_documents', to=settings.AUTH_USER_MODEL, verbose_name='Кем создан')),
-                ('device', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='documents', to='devices.device', verbose_name='Устройство')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "doc_type",
+                    models.CharField(
+                        choices=[
+                            ("ACT_TRANSFER", "Акт приёма-передачи"),
+                            ("ACT_WRITEOFF", "Акт списания"),
+                        ],
+                        max_length=20,
+                        verbose_name="Тип документа",
+                    ),
+                ),
+                (
+                    "status",
+                    models.CharField(
+                        choices=[
+                            ("DRAFT", "Черновик"),
+                            ("PENDING_USER", "Ожидает подписи пользователя"),
+                            ("PENDING_MOL", "Ожидает подписи МОЛ"),
+                            ("COMPLETED", "Подписан"),
+                            ("REJECTED", "Отклонён"),
+                        ],
+                        default="DRAFT",
+                        max_length=20,
+                        verbose_name="Статус",
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "created_by",
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="created_documents",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Кем создан",
+                    ),
+                ),
+                (
+                    "device",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="documents",
+                        to="devices.device",
+                        verbose_name="Устройство",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Документ',
-                'verbose_name_plural': 'Документы',
-                'ordering': ['-created_at'],
+                "verbose_name": "Документ",
+                "verbose_name_plural": "Документы",
+                "ordering": ["-created_at"],
             },
         ),
         migrations.CreateModel(
-            name='DocumentSigner',
+            name="DocumentSigner",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('role', models.CharField(choices=[('USER', 'Пользователь'), ('MOL', 'МОЛ')], max_length=10, verbose_name='Роль')),
-                ('signed_at', models.DateTimeField(blank=True, null=True, verbose_name='Дата подписи')),
-                ('signature_data', models.TextField(blank=True, verbose_name='Данные подписи')),
-                ('certificate_serial', models.CharField(blank=True, max_length=300, verbose_name='Серийный номер сертификата')),
-                ('document', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='signers', to='docapp.document')),
-                ('user', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='signed_documents', to=settings.AUTH_USER_MODEL, verbose_name='Подписавший')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "role",
+                    models.CharField(
+                        choices=[("USER", "Пользователь"), ("MOL", "МОЛ")],
+                        max_length=10,
+                        verbose_name="Роль",
+                    ),
+                ),
+                (
+                    "signed_at",
+                    models.DateTimeField(
+                        blank=True, null=True, verbose_name="Дата подписи"
+                    ),
+                ),
+                (
+                    "signature_data",
+                    models.TextField(blank=True, verbose_name="Данные подписи"),
+                ),
+                (
+                    "certificate_serial",
+                    models.CharField(
+                        blank=True,
+                        max_length=300,
+                        verbose_name="Серийный номер сертификата",
+                    ),
+                ),
+                (
+                    "document",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="signers",
+                        to="docapp.document",
+                    ),
+                ),
+                (
+                    "user",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name="signed_documents",
+                        to=settings.AUTH_USER_MODEL,
+                        verbose_name="Подписавший",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Подписант',
-                'verbose_name_plural': 'Подписанты',
+                "verbose_name": "Подписант",
+                "verbose_name_plural": "Подписанты",
             },
         ),
         migrations.CreateModel(
-            name='SigningToken',
+            name="SigningToken",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('token', models.CharField(db_index=True, max_length=64, unique=True)),
-                ('user_email', models.EmailField(max_length=254, verbose_name='Email пользователя')),
-                ('role', models.CharField(choices=[('USER', 'Пользователь'), ('MOL', 'МОЛ')], max_length=10)),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('expires_at', models.DateTimeField()),
-                ('used', models.BooleanField(default=False, verbose_name='Использован')),
-                ('document', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='signing_tokens', to='docapp.document')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("token", models.CharField(db_index=True, max_length=64, unique=True)),
+                (
+                    "user_email",
+                    models.EmailField(
+                        max_length=254, verbose_name="Email пользователя"
+                    ),
+                ),
+                (
+                    "role",
+                    models.CharField(
+                        choices=[("USER", "Пользователь"), ("MOL", "МОЛ")],
+                        max_length=10,
+                    ),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("expires_at", models.DateTimeField()),
+                (
+                    "used",
+                    models.BooleanField(default=False, verbose_name="Использован"),
+                ),
+                (
+                    "document",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="signing_tokens",
+                        to="docapp.document",
+                    ),
+                ),
             ],
             options={
-                'verbose_name': 'Токен подписания',
-                'verbose_name_plural': 'Токены подписания',
+                "verbose_name": "Токен подписания",
+                "verbose_name_plural": "Токены подписания",
             },
         ),
     ]

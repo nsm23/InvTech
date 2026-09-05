@@ -11,136 +11,148 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     """
     Админка для управления оборудованием
     """
+
     resource_class = DeviceResource
 
     # Поля для отображения в списке
     list_display = (
-        'inventory_number',
-        'serial_number',
-        'name',
-        'device_type',
-        'status',
-        'arm',
-        'assigned_to',
-        'location_display',
-        'is_active',
-        'notes'
+        "inventory_number",
+        "serial_number",
+        "name",
+        "device_type",
+        "status",
+        "arm",
+        "assigned_to",
+        "location_display",
+        "is_active",
+        "notes",
     )
 
     # Поля-ссылки для перехода к редактированию
-    list_display_links = ('inventory_number', 'serial_number')
+    list_display_links = ("inventory_number", "serial_number")
 
     # Фильтры в правой панели
     list_filter = (
-        'device_type',
-        'status',
-        'is_active',
-        'created_at',
-        'location',
-        'mol',
+        "device_type",
+        "status",
+        "is_active",
+        "created_at",
+        "location",
+        "mol",
     )
 
     # Поля для поиска
     search_fields = (
-        'inventory_number',
-        'serial_number',
-        'name',
-        'arm',
-        'notes',
-        'mol__username',
-        'mol__email',
-        'assigned_to__username',
-        'assigned_to__email',
-        'specifications',
+        "inventory_number",
+        "serial_number",
+        "name",
+        "arm",
+        "notes",
+        "mol__username",
+        "mol__email",
+        "assigned_to__username",
+        "assigned_to__email",
+        "specifications",
     )
 
     # Поля, которые можно редактировать прямо в списке
-    list_editable = ('status', 'arm', 'notes')
+    list_editable = ("status", "arm", "notes")
 
     # Сортировка по умолчанию
-    ordering = ('-created_at',)
+    ordering = ("-created_at",)
 
     # Количество записей на странице
     list_per_page = 50
 
     # Дата-иерархия
-    date_hierarchy = 'created_at'
+    date_hierarchy = "created_at"
 
     # Группировка полей в форме редактирования
     fieldsets = (
-        ('Основная информация', {
-            'fields': (
-                'inventory_number',
-                'serial_number',
-                'device_type',
-                'status',
-                'name',
-                'arm',
-                'specifications',
-            ),
-            'classes': ('wide',)
-        }),
-        ('Ответственные лица', {
-            'fields': (
-                'mol',
-                'assigned_to',
-            ),
-            'classes': ('wide',)
-        }),
-        ('Локация и заметки', {
-            'fields': (
-                'location',
-                'notes',
-            ),
-            'classes': ('wide',)
-        }),
-        ('Системная информация', {
-            'fields': (
-                'is_active',
-                'created_at',
-                'updated_at',
-                'created_by',
-            ),
-            'classes': ('collapse',),
-        }),
+        (
+            "Основная информация",
+            {
+                "fields": (
+                    "inventory_number",
+                    "serial_number",
+                    "device_type",
+                    "status",
+                    "name",
+                    "arm",
+                    "specifications",
+                ),
+                "classes": ("wide",),
+            },
+        ),
+        (
+            "Ответственные лица",
+            {
+                "fields": (
+                    "mol",
+                    "assigned_to",
+                ),
+                "classes": ("wide",),
+            },
+        ),
+        (
+            "Локация и заметки",
+            {
+                "fields": (
+                    "location",
+                    "notes",
+                ),
+                "classes": ("wide",),
+            },
+        ),
+        (
+            "Системная информация",
+            {
+                "fields": (
+                    "is_active",
+                    "created_at",
+                    "updated_at",
+                    "created_by",
+                ),
+                "classes": ("collapse",),
+            },
+        ),
     )
 
     # Поля только для чтения
     readonly_fields = (
-        'created_at',
-        'updated_at',
-        'created_by',
-        'history',
+        "created_at",
+        "updated_at",
+        "created_by",
+        "history",
     )
 
     # Действия, доступные в списке
     actions = [
-        'mark_as_active',
-        'mark_as_inactive',
-        'change_status_to_pvh',
-        'change_status_to_assigned',
-        'change_status_to_repair',
-        'change_status_to_write_off',
-        'change_status_to_written_off',
-        'change_status_to_reserved',
+        "mark_as_active",
+        "mark_as_inactive",
+        "change_status_to_pvh",
+        "change_status_to_assigned",
+        "change_status_to_repair",
+        "change_status_to_write_off",
+        "change_status_to_written_off",
+        "change_status_to_reserved",
     ]
 
     def location_display(self, obj):
         """Отображение локации в списке"""
         if obj.location:
             return obj.location.full_address
-        return '-'
+        return "-"
 
-    location_display.short_description = 'Локация'
-    location_display.admin_order_field = 'location'
+    location_display.short_description = "Локация"
+    location_display.admin_order_field = "location"
 
     def get_queryset(self, request):
         """Оптимизация запросов"""
-        return super().get_queryset(request).select_related(
-            'mol',
-            'assigned_to',
-            'location',
-            'created_by'
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("mol", "assigned_to", "location", "created_by")
         )
 
     def save_model(self, request, obj, form, change):
@@ -154,16 +166,16 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     def mark_as_active(self, request, queryset):
         """Активировать оборудование"""
         updated = queryset.update(is_active=True)
-        self.message_user(request, f'{updated} устройств активировано.')
+        self.message_user(request, f"{updated} устройств активировано.")
 
-    mark_as_active.short_description = 'Активировать выбранные устройства'
+    mark_as_active.short_description = "Активировать выбранные устройства"
 
     def mark_as_inactive(self, request, queryset):
         """Деактивировать оборудование"""
         updated = queryset.update(is_active=False)
-        self.message_user(request, f'{updated} устройств деактивировано.')
+        self.message_user(request, f"{updated} устройств деактивировано.")
 
-    mark_as_inactive.short_description = 'Деактивировать выбранные устройства'
+    mark_as_inactive.short_description = "Деактивировать выбранные устройства"
 
     def change_status_to_pvh(self, request, queryset):
         """Перевести на ПВХ"""
@@ -173,9 +185,9 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
             device.assigned_to = None
             device.save()
             updated += 1
-        self.message_user(request, f'{updated} устройств переведено на ПВХ.')
+        self.message_user(request, f"{updated} устройств переведено на ПВХ.")
 
-    change_status_to_pvh.short_description = 'Перевести на ПВХ'
+    change_status_to_pvh.short_description = "Перевести на ПВХ"
 
     def change_status_to_assigned(self, request, queryset):
         """Перевести в статус "Закреплен" (только если есть пользователь)"""
@@ -188,7 +200,7 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
         self.message_user(
             request,
             f'{updated} устройств переведено в статус "Закреплен". '
-            f'У {queryset.count() - updated} устройств не указан пользователь.'
+            f"У {queryset.count() - updated} устройств не указан пользователь.",
         )
 
     change_status_to_assigned.short_description = 'Перевести в "Закреплен"'
@@ -196,16 +208,16 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     def change_status_to_repair(self, request, queryset):
         """Перевести в ремонт"""
         updated = queryset.update(status=DeviceStatus.REPAIR)
-        self.message_user(request, f'{updated} устройств отправлено в ремонт.')
+        self.message_user(request, f"{updated} устройств отправлено в ремонт.")
 
-    change_status_to_repair.short_description = 'Отправить в ремонт'
+    change_status_to_repair.short_description = "Отправить в ремонт"
 
     def change_status_to_write_off(self, request, queryset):
         """Перевести на списание"""
         updated = queryset.update(status=DeviceStatus.WRITE_OFF)
-        self.message_user(request, f'{updated} устройств отправлено на списание.')
+        self.message_user(request, f"{updated} устройств отправлено на списание.")
 
-    change_status_to_write_off.short_description = 'Отправить на списание'
+    change_status_to_write_off.short_description = "Отправить на списание"
 
     def change_status_to_written_off(self, request, queryset):
         """Списать оборудование"""
@@ -217,17 +229,16 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
             device.location = None
             device.save()
             updated += 1
-        self.message_user(request, f'{updated} устройств списано.')
+        self.message_user(request, f"{updated} устройств списано.")
 
-    change_status_to_written_off.short_description = 'Списать оборудование'
+    change_status_to_written_off.short_description = "Списать оборудование"
 
     def change_status_to_reserved(self, request, queryset):
         """Зарезервировать"""
         updated = queryset.update(status=DeviceStatus.RESERVED)
-        self.message_user(request, f'{updated} устройств зарезервировано.')
+        self.message_user(request, f"{updated} устройств зарезервировано.")
 
-    change_status_to_reserved.short_description = 'Зарезервировать'
-
+    change_status_to_reserved.short_description = "Зарезервировать"
 
     # --- Дополнительный вывод в карточке объекта ---
 
@@ -235,11 +246,11 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
         """Если объект списан, блокируем редактирование важных полей"""
         if obj and obj.status == DeviceStatus.WRITTEN_OFF:
             return self.readonly_fields + (
-                'inventory_number',
-                'serial_number',
-                'device_type',
-                'name',
-                'arm',
+                "inventory_number",
+                "serial_number",
+                "device_type",
+                "name",
+                "arm",
             )
         return self.readonly_fields
 

@@ -7,7 +7,7 @@ def extract_serial_from_certificate(cert_file):
     Извлекаем серийный номер
     """
     try:
-        if hasattr(cert_file, 'seek'):
+        if hasattr(cert_file, "seek"):
             cert_file.seek(0)
 
         cert_data = cert_file.read()
@@ -22,7 +22,8 @@ def extract_serial_from_certificate(cert_file):
             except crypto.Error:
                 raise ValidationError(
                     "Не удалось загрузить сертификат. "
-                    "Проверьте формат файла (должен быть .cer в формате DER или PEM).")
+                    "Проверьте формат файла (должен быть .cer в формате DER или PEM)."
+                )
 
     except crypto.Error as e:
         raise ValidationError(f"Ошибка чтения сертификата: {str(e)}")
