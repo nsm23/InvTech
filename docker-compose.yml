@@ -16,7 +16,6 @@ services:
       - db
       - redis
 
-  # Воркер Celery — выполняет фоновые задачи (отправка писем и т.п.)
   worker:
     build: .
     command: celery -A core worker --loglevel=info
@@ -27,7 +26,6 @@ services:
       - db
       - redis
 
-  # Планировщик Celery Beat — запускает периодические задачи
   beat:
     build: .
     command: celery -A core beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
