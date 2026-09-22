@@ -1,6 +1,6 @@
 x-app-env: &app-env
   DJANGO_SETTINGS_MODULE: core.settings
-  DATABASE_URL: postgresql://postgres:VTB123vtb@db:5432/invtechdb
+  DATABASE_URL: postgresql://vtb:1111111@db:5432/invtechdb
   REDIS_URL: redis://redis:6379/0
 
 services:
@@ -43,8 +43,10 @@ services:
     restart: always
     environment:
       POSTGRES_DB: invtechdb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: VTB123vtb
+      POSTGRES_USER: vtb
+      POSTGRES_PASSWORD: 1111111
+    ports:
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
