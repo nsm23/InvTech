@@ -73,6 +73,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -172,6 +173,8 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.FormParser",
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 25,
 }
 
 # drf-spectacular настройки
@@ -235,5 +238,185 @@ CELERY_BEAT_SCHEDULE = {
     "check-document-signing-deadlines-hourly": {
         "task": "taskapp.tasks.check_document_signing_deadlines",
         "schedule": crontab(minute=0),
+    },
+}
+
+# =============================================================================
+# LOGGING — Серьёзное логирование для enterprise-проекта
+# =============================================================================
+LOGS_DIR = BASE_DIR / "logs"
+LOGS_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "filters": {
+        "require_debug_false": {
+            "()": "django.utils.log.RequireDebugFalse",
+        },
+        "require_debug_true": {
+            "()": "django.utils.log.RequireDebugTrue",
+        },
+    },
+    "formatters": {
+        # JSON формат для production (структурированные логи для ELK/Splunk)
+        "json": {
+            "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
+            "format": "%(asctime)s %(levelname)s %(name)s %(module)s %(funcName)s %(lineno)d %(message)s",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+        #_verbose формат для разработки (читаемый)
+        "verbose": {
+            "format": "[{asctime}] {levelname} [{name}:{lineno}] {message}",
+            "style": "{",
+            "datefmt": "%Y-%m-%d %H:%M:%S",
+        },
+        # Простой формат для console
+        "simple": {
+            "format": "{levelname} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        # Console — для Docker/Kubernetes и разработки
+        "console": {
+            "level": "DEBUG",
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+        },
+        # Основной файл — все логи с ротацией по размеру
+        "file": {
+            "level": "INFO",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "django.log",
+            "maxBytes": 10 * 1024 * 1024,  # 10 MB
+            "backupCount": 30,  # Хранить 30 файлов
+            "formatter": "json",
+            "encoding": "utf-8",
+        },
+        # Файл ошибок — только ERROR и выше
+        "error_file": {
+            "level": "ERROR",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "errors.log",
+            "maxBytes": 10 * 1024 * 1024,  # 10 MB
+            "backupCount": 30,
+            "formatter": "json",
+            "encoding": "utf-8",
+        },
+        # Файл безопасности — auth, permissions, подозрительные действия
+        "security_file": {
+            "level": "WARNING",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "security.log",
+            "maxBytes": 10 * 1024 * 1024,  # 10 MB
+            "backupCount": 50,  # Хранить дольше
+            "formatter": "json",
+            "encoding": "utf-8",
+        },
+        # Файл API запросов
+        "api_file": {
+            "level": "INFO",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "api.log",
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 20,
+            "formatter": "json",
+            "encoding": "utf-8",
+        },
+        # Файл Celery задач
+        "celery_file": {
+            "level": "INFO",
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": LOGS_DIR / "celery.log",
+            "maxBytes": 10 * 1024 * 1024,
+            "backupCount": 20,
+            "formatter": "json",
+            "encoding": "utf-8",
+        },
+        # Null handler — для отключения лишних логов
+        "null": {
+            "class": "logging.NullHandler",
+        },
+    },
+    "loggers": {
+        # Django core
+        "django": {
+            "handlers": ["console", "file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Django запросы
+        "django.request": {
+            "handlers": ["console", "file", "api_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Django безопасность
+        "django.security": {
+            "handlers": ["console", "security_file", "error_file"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        # Django auth
+        "django.contrib.auth": {
+            "handlers": ["console", "security_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Celery задачи
+        "celery": {
+            "handlers": ["console", "celery_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        "celery.task": {
+            "handlers": ["console", "celery_file"],
+            "level": "INFO",
+            "propagate": False,
+        },
+        # Наше приложение — invtech
+        "invtech": {
+            "handlers": ["console", "file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        # Отдельные логи для apps
+        "invtech.devices": {
+            "handlers": ["console", "file", "api_file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        "invtech.docapp": {
+            "handlers": ["console", "file", "api_file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        "invtech.inventoryapp": {
+            "handlers": ["console", "file", "api_file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        "invtech.notificationapp": {
+            "handlers": ["console", "file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        "invtech.taskapp": {
+            "handlers": ["console", "celery_file"],
+            "level": "DEBUG" if DEBUG else "INFO",
+            "propagate": False,
+        },
+        # Отключаем лишние логи
+        "django.db.backends": {
+            "handlers": ["null"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+    },
+    # Root logger — ловит всё остальное
+    "root": {
+        "handlers": ["console", "file", "error_file"],
+        "level": "WARNING",
     },
 }
