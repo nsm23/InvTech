@@ -27,9 +27,10 @@ class DocumentSignerSerializer(serializers.ModelSerializer):
 class DocumentCreateSerializer(serializers.Serializer):
     """Сериализатор для создания документа"""
 
-    device_id = serializers.IntegerField(required=True)
+    device_serial = serializers.CharField(required=True)
     doc_type = serializers.ChoiceField(choices=DocumentType.choices, required=True)
     note = serializers.CharField(required=False, allow_blank=True)
+    manual = serializers.BooleanField(required=False, default=False)
 
 
 class DocumentListSerializer(serializers.ModelSerializer):
@@ -108,6 +109,8 @@ class DocumentDetailSerializer(serializers.ModelSerializer):
             "assigned_to_email",
             "device_status",
             "signers",
+            "scan",
+            "manual_signed_at",
         ]
         read_only_fields = ["created_at", "created_by"]
 

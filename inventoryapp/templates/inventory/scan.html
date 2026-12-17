@@ -1,0 +1,99 @@
+{% extends "inventory/base.html" %}
+{% block title %}Сканирование — {{ session.name }}{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>{{ session.name }}</h2>
+  <p class="muted">Сканируйте серийные номера. Найденное в базе становится <span class="pill green">зелёным</span>,
+    не найденное — <span class="pill yellow">жёлтым</span>.</p>
+
+  <div class="stats">
+    <div class="stat purple"><div class="num">{{ stats.green|add:stats.red }}</div><div class="lbl">В базе (проверить)</div></div>
+    <div class="stat green"><div class="num" id="n-green">{{ stats.green }}</div><div class="lbl">Сканировано, в базе</div></div>
+    <div class="stat yellow"><div class="num" id="n-yellow">{{ stats.yellow }}</div><div class="lbl">Не в базе</div></div>
+    <div class="stat red"><div class="num" id="n-red">{{ stats.red }}</div><div class="lbl">Осталось найти</div></div>
+  </div>
+
+  <form id="scan-form" autocomplete="off">
+    {% csrf_token %}
+    <input id="scan-input" name="serial" type="text" placeholder="Серийный номер / штрихкод…"
+           style="width:100%; font-size:26px; padding:14px 16px; border:2px solid var(--line); border-radius:10px; outline:none"
+           autofocus>
+  </form>
+  <div id="flash" class="flash" hidden></div>
+
+  <div style="margin-top:20px; display:flex; gap:12px">
+    <a class="btn ghost" href="{% url 'inventory_index' %}">← К списку</a>
+    <a class="btn" href="{% url 'inventory_results' session.id %}">Показать итог</a>
+    <form method="post" action="{% url 'inventory_finish' session.id %}"
+          onsubmit="return confirm('Завершить инвентаризацию? Итог будет зафиксирован.');" style="margin-left:auto">
+      {% csrf_token %}
+      <button class="btn risk" type="submit">Завершить инвентаризацию</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById('scan-form');
+  const input = document.getElementById('scan-input');
+  const flash = document.getElementById('flash');
+  const badge = { green: d => d, yellow: d => d, red: d => d };
+
+  function showFlash(kind, text) {
+    flash.hidden = false;
+    flash.className = 'flash ' + kind;
+    flash.textContent = text;
+  }
+
+  function updateCounts(c) {
+    if (!c) return;
+    document.getElementById('n-green').textContent = c.green;
+    document.getElementById('n-yellow').textContent = c.yellow;
+    document.getElementById('n-red').textContent = c.red;
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const serial = input.value.trim();
+    if (!serial) return;
+
+    const fd = new FormData(form);
+    input.disabled = true;
+
+    fetch('{% url "inventory_scan_ajax" session.id %}', {
+      method: 'POST',
+      body: fd,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin'
+    })
+      .then(r => r.json().then(data => ({ ok: r.ok, data })))
+      .then(({ ok, data }) => {
+        input.value = '';
+        input.disabled = false;
+        input.focus();
+
+        if (!ok) {
+          showFlash('error', data.error || 'Ошибка');
+          return;
+        }
+        updateCounts(data.counts);
+        if (data.status === 'green') {
+          const name = data.device
+            ? ` — ${data.device.name} (${data.device.device_type}, инв. ${data.device.inventory_number || '—'})`
+            : '';
+          showFlash('green', '✓ ЕСТЬ В БАЗЕ' + name);
+        } else if (data.status === 'yellow') {
+          showFlash('yellow', '⚠ НЕ ЧИСЛИТСЯ В БАЗЕ');
+        }
+      })
+      .catch(function () {
+        input.value = '';
+        input.disabled = false;
+        input.focus();
+        showFlash('error', 'Ошибка сети');
+      });
+  });
+})();
+</script>
+{% endblock %}

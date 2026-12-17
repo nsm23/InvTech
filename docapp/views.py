@@ -1,12 +1,16 @@
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from django.http import HttpResponse
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from datetime import timedelta
 
 from devices.models import Device, DeviceStatus
+from locationapp.models import Location
 from userapp.models import User
 from notificationapp.services import (
     notify_document_signing_required,
@@ -60,7 +64,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
         # Внешние ссылки на подписание — доступны без авторизации
         if self.action in ("sign_by_token", "confirm_sign_by_token"):
             return [AllowAny()]
-        if self.action in ("create", "destroy"):
+        if self.action in ("create", "upload_scan"):
+            return [IsAdminOrMOL()]
+        if self.action in ("destroy",):
             return [IsAdminUser()]
         if self.action in ("send_to_user", "sign"):
             return [IsAdminOrMOL()]
@@ -70,11 +76,12 @@ class DocumentViewSet(viewsets.ModelViewSet):
         serializer = DocumentCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        device_id = serializer.validated_data["device_id"]
+        device_serial = serializer.validated_data["device_serial"]
         doc_type = serializer.validated_data["doc_type"]
+        manual = serializer.validated_data.get("manual", False)
 
         try:
-            device = Device.objects.get(pk=device_id)
+            device = Device.objects.get(serial_number=device_serial)
         except Device.DoesNotExist:
             return Response(
                 {"error": "Устройство не найдено"}, status=status.HTTP_404_NOT_FOUND
@@ -98,27 +105,30 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        # Ручное подписание: создаём черновик без согласований и уведомлений —
+        # МОЛ распечатает акт, подпишет с пользователем и загрузит скан (upload_scan)
         document = Document.objects.create(
             device=device,
             doc_type=doc_type,
-            status=DocumentStatus.PENDING_USER,
+            status=DocumentStatus.DRAFT if manual else DocumentStatus.PENDING_USER,
             created_by=request.user if request.user.is_authenticated else None,
         )
 
-        # Создаём запись подписанта (пользователь)
-        DocumentSigner.objects.create(
-            document=document, user=device.assigned_to, role="USER"
-        )
-
-        # Если есть МОЛ — добавляем его
-        if device.mol:
+        if not manual:
+            # Создаём запись подписанта (пользователь)
             DocumentSigner.objects.create(
-                document=document, user=device.mol, role="MOL"
+                document=document, user=device.assigned_to, role="USER"
             )
 
-        # Уведомляем пользователя о необходимости подписания
-        if device.assigned_to:
-            notify_document_signing_required(document, device.assigned_to)
+            # Если есть МОЛ — добавляем его
+            if device.mol:
+                DocumentSigner.objects.create(
+                    document=document, user=device.mol, role="MOL"
+                )
+
+            # Уведомляем пользователя о необходимости подписания
+            if device.assigned_to:
+                notify_document_signing_required(document, device.assigned_to)
 
         return Response(
             DocumentDetailSerializer(document).data, status=status.HTTP_201_CREATED
@@ -216,6 +226,88 @@ class DocumentViewSet(viewsets.ModelViewSet):
             notify_document_signed(document, document.device.assigned_to)
 
         return Response(DocumentDetailSerializer(document).data)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="upload-scan",
+        parser_classes=[MultiPartParser, FormParser, JSONParser],
+    )
+    def upload_scan(self, request, pk=None):
+        """Ручное подписание: загрузить скан подписанного акта (минуя согласования).
+
+        МОЛ распечатывает акт, подписывает вместе с пользователем, сканирует
+        и загружает скан. Документ помечается подписанным вручную, статус
+        устройства обновляется (если change_status == true), локация может
+        быть переопределена через location_id.
+        """
+        document = self.get_object()
+
+        if document.status != DocumentStatus.DRAFT:
+            return Response(
+                {"error": "Документ не в статусе черновика"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        scan_file = request.FILES.get("scan")
+        if not scan_file:
+            return Response(
+                {"error": "Не передан файл скана"}, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Статус устройства: обновлять или оставить прежним
+        change_status = str(request.data.get("change_status", "true")).lower() not in (
+            "false",
+            "0",
+            "no",
+        )
+
+        document.scan = scan_file
+        document.complete_manual(change_status=change_status)
+
+        # Локация «при необходимости»: явное переопределение в обход Device.save(),
+        # который иначе пересчитал бы её из assigned_to/mol (devices/models.py)
+        location_id = request.data.get("location_id")
+        if location_id:
+            try:
+                location = Location.objects.get(pk=location_id)
+            except Location.DoesNotExist:
+                return Response(
+                    {"error": "Локация не найдена"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            Device.objects.filter(pk=document.device.pk).update(location=location)
+
+        # Уведомляем пользователя о подписании документа
+        if document.device.assigned_to:
+            notify_document_signed(document, document.device.assigned_to)
+
+        return Response(DocumentDetailSerializer(document).data)
+
+    @action(detail=True, methods=["get"], url_path="print")
+    def print_view(self, request, pk=None):
+        """Печатная форма акта (HTML для печати через браузер)."""
+        document = self.get_object()
+
+        if document.doc_type == DocumentType.ACT_TRANSFER:
+            template_name = "docapp/act_transfer.html"
+        elif document.doc_type == DocumentType.ACT_WRITEOFF:
+            template_name = "docapp/act_writeoff.html"
+        else:
+            return Response(
+                {"error": "Неизвестный тип документа"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        context = {
+            "document": document,
+            "device": document.device,
+            "mol": document.device.mol,
+            "assigned_to": document.device.assigned_to,
+            "location": document.device.location,
+        }
+        html = render_to_string(template_name, context, request=request)
+        return HttpResponse(html, content_type="text/html; charset=utf-8")
 
     @action(detail=False, methods=["get"], url_path=r"sign/(?P<token>[^/.]+)/")
     def sign_by_token(self, request, token=None):

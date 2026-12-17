@@ -1,0 +1,48 @@
+/* Дашборд: сетка карточек статистики и таблица документов. */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.stat-card {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.stat-number {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-label {
+  margin-top: 6px;
+  color: #6c757d;
+  font-size: 14px;
+}
+
+.device-card {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.device-name {
+  font-weight: 600;
+}
+
+.device-serial {
+  font-size: 13px;
+}
+
+.device-meta {
+  font-size: 13px;
+}

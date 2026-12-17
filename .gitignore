@@ -1,9 +1,64 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Environment
 .env
+.venv
+venv/
+ENV/
+
+# Database
 db.sqlite3
-/venv/
+*.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Django
 /media/
-/invtech/
-/.claude
 /staticfiles/
+/static/
+*.log
+local_settings.py
+
+# Certificates & sensitive
+/certificates/
+*.cer
+*.pem
+*.key
+
+# Agent files
+/agent/
+/.agents/
+/.claude/
+skills-lock.json
+
+# AI tools
+.aider*
+.qwen/
+
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.env*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Misc
+/invtech/
+/ПЛАН.txt
+/documentationapp/
+*.bak
+*.tmp

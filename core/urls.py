@@ -47,6 +47,11 @@ urlpatterns = [
     path("api/", include(router.urls)),
     # ЭЦП
     path("api/auth/cert/", CertificateLoginView.as_view(), name="cert_login"),
+    # Инвентаризация
+    path("api/inventory/", include("inventoryapp.api_urls")),
+    path("inventory/", include("inventoryapp.urls")),
+    # Аутентификация сессионная (страницы инвентаризации)
+    path("accounts/", include("django.contrib.auth.urls")),
     # Документация
     path("", include("documentationapp.urls")),
 ]

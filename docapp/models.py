@@ -15,6 +15,7 @@ class DocumentStatus(models.TextChoices):
     PENDING_USER = "PENDING_USER", _("Ожидает подписи пользователя")
     PENDING_MOL = "PENDING_MOL", _("Ожидает подписи МОЛ")
     COMPLETED = "COMPLETED", _("Подписан")
+    MANUAL_SIGNED = "MANUAL_SIGNED", _("Подписан вручную")
     REJECTED = "REJECTED", _("Отклонён")
 
 
@@ -45,6 +46,15 @@ class Document(models.Model):
         related_name="created_documents",
         verbose_name="Кем создан",
     )
+    scan = models.FileField(
+        "Скан документа",
+        upload_to="documents/scans/",
+        blank=True,
+        null=True,
+    )
+    manual_signed_at = models.DateTimeField(
+        "Дата ручного подписания", null=True, blank=True
+    )
 
     class Meta:
         ordering = ["-created_at"]
@@ -66,6 +76,23 @@ class Document(models.Model):
         elif self.doc_type == DocumentType.ACT_WRITEOFF:
             self.device.status = DeviceStatus.WRITTEN_OFF
         self.device.save()
+        self.save()
+
+    def complete_manual(self, change_status=True):
+        """Завершить документ ручным подписанием (скан) — минуя согласования.
+
+        Акт приёма-передачи → устройство закрепляется (ASSIGNED).
+        Акт списания → устройство списывается (WRITTEN_OFF).
+        Если change_status=False — статус устройства не трогаем.
+        """
+        self.status = DocumentStatus.MANUAL_SIGNED
+        self.manual_signed_at = timezone.now()
+        if change_status:
+            if self.doc_type == DocumentType.ACT_TRANSFER:
+                self.device.status = DeviceStatus.ASSIGNED
+            elif self.doc_type == DocumentType.ACT_WRITEOFF:
+                self.device.status = DeviceStatus.WRITTEN_OFF
+            self.device.save()
         self.save()
 
 

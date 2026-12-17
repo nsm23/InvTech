@@ -1,0 +1,91 @@
+/* Базовые стили invTech: классика, без изысков. */
+:root {
+  --app-navbar-bg: #2c3e50;
+  --app-bg: #f4f6f9;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: #212529;
+}
+
+.app-navbar {
+  background: var(--app-navbar-bg);
+}
+
+.app-brand {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Логин */
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: linear-gradient(180deg, #2c3e50 0%, #34495e 100%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  padding: 32px;
+  border: none;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.login-title {
+  font-size: 26px;
+  font-weight: 700;
+  margin-bottom: 0;
+  text-align: center;
+}
+
+.login-subtitle {
+  text-align: center;
+  color: #6c757d;
+  margin-bottom: 24px;
+}
+
+/* Разделитель «или» между логином и ЭЦП */
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 12px;
+  color: #6c757d;
+  font-size: 13px;
+}
+
+.login-divider .line {
+  flex: 1;
+  height: 1px;
+  background: #dee2e6;
+}
+
+.login-hint {
+  margin: 8px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: #adb5bd;
+}
+
+/* 404 */
+.notfound {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.notfound h1 {
+  font-size: 64px;
+  margin-bottom: 0;
+  color: var(--app-navbar-bg);
+}

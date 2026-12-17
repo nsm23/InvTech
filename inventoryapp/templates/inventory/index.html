@@ -1,0 +1,77 @@
+{% extends "inventory/base.html" %}
+{% block title %}Инвентаризация — сессии{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>Список инвентаризаций</h2>
+  {% if sessions %}
+  <table>
+    <tr><th>ID</th><th>Название</th><th>Статус</th><th>Создал</th><th>Начата</th><th></th><th></th></tr>
+    {% for s in sessions %}
+    <tr>
+      <td>{{ s.id }}</td>
+      <td>{{ s.name }}</td>
+      <td>
+        {% if s.status == "ACTIVE" %}<span class="pill purple">В работе</span>
+        {% else %}<span class="pill green">Завершена</span>{% endif %}
+      </td>
+      <td>{{ s.started_by.get_full_name|default:"—" }}</td>
+      <td>{{ s.started_at|date:"d.m.Y H:i" }}</td>
+      <td>
+        {% if s.status == "ACTIVE" %}
+          <a class="btn" href="{% url 'inventory_scan' s.id %}">Сканировать</a>
+        {% else %}
+          <a class="btn ghost" href="{% url 'inventory_results' s.id %}">Итог</a>
+        {% endif %}
+      </td>
+      <td><a class="btn ghost" href="{% url 'inventory_results' s.id %}">Результаты</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+    <p class="muted">Пока нет ни одной инвентаризации. Создайте первую ниже.</p>
+  {% endif %}
+</div>
+
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px">
+  <div class="card">
+    <h3>Новая инвентаризация</h3>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create">
+      <input type="text" name="name" placeholder="Название (напр. «Офис на Кирова, каб. 22»)"
+             style="width:100%; padding:10px; margin-bottom:12px; font-size:15px">
+      <button class="btn" type="submit">Начать инвентаризацию</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Загрузить оборудование из Excel</h3>
+    <p class="muted">Колонки по полям базы: Серийный номер (обязателен), Инвентарный номер, Наименование,
+      Тип устройства, Статус, АРМ, МОЛ, Локация, Примечания. Строки с уже существующими серийниками — обновляются.</p>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="import">
+      <input type="file" name="file" accept=".xlsx" required
+             style="margin-bottom:12px; display:block">
+      <button class="btn" type="submit">Импортировать в базу</button>
+    </form>
+
+    {% if import_report %}
+      <h4>Отчёт импорта</h4>
+      <ul>
+        <li>Создано: <b>{{ import_report.created }}</b></li>
+        <li>Обновлено: <b>{{ import_report.updated }}</b></li>
+        <li>Пропущено (пустой серийник): <b>{{ import_report.skipped }}</b></li>
+      </ul>
+      {% if import_report.errors %}
+        <h4>Ошибки</h4>
+        <ul>{% for e in import_report.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="muted">Ошибок нет.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

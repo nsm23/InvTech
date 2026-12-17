@@ -10,6 +10,8 @@ class DocumentAdmin(ImportExportModelAdmin):
         "device",
         "doc_type_display",
         "status_display",
+        "scan_preview",
+        "manual_signed_at",
         "created_at",
         "created_by",
     ]
@@ -21,7 +23,7 @@ class DocumentAdmin(ImportExportModelAdmin):
         "device__mol__username",
         "device__assigned_to__username",
     ]
-    readonly_fields = ["created_at", "updated_at"]
+    readonly_fields = ["created_at", "updated_at", "manual_signed_at"]
     date_hierarchy = "created_at"
 
     def doc_type_display(self, obj):
@@ -33,6 +35,19 @@ class DocumentAdmin(ImportExportModelAdmin):
         return obj.get_status_display()
 
     status_display.short_description = "Статус"
+
+    def scan_preview(self, obj):
+        if obj.scan:
+            return f"✓ {obj.scan.name.split('/')[-1]}"
+        return "—"
+
+    scan_preview.short_description = "Скан"
+
+    def get_readonly_fields(self, request, obj=None):
+        base = ["created_at", "updated_at", "manual_signed_at"]
+        if obj and obj.scan:
+            base.append("scan")
+        return base
 
 
 @admin.register(SigningToken)

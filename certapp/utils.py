@@ -25,6 +25,8 @@ def extract_serial_from_certificate(cert_file):
                     "Проверьте формат файла (должен быть .cer в формате DER или PEM)."
                 )
 
+    except ValidationError:
+        raise
     except crypto.Error as e:
         raise ValidationError(f"Ошибка чтения сертификата: {str(e)}")
     except Exception as e:

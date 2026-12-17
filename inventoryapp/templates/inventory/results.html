@@ -1,0 +1,82 @@
+{% extends "inventory/base.html" %}
+{% block title %}Итог — {{ session.name }}{% endblock %}
+{% block content %}
+
+<div class="card">
+  <h2>{{ session.name }}</h2>
+  <p class="muted">
+    {% if session.status == "ACTIVE" %}Инвентаризация <span class="pill purple">в работе</span>{% else %}
+    Завершена {{ session.finished_at|date:"d.m.Y H:i" }}{% endif %}
+  </p>
+
+  <div class="stats">
+    <div class="stat green"><div class="num">{{ stats.green }}</div><div class="lbl">В базе, отсканировано</div></div>
+    <div class="stat yellow"><div class="num">{{ stats.yellow }}</div><div class="lbl">Не числится в базе</div></div>
+    <div class="stat red"><div class="num">{{ stats.red }}</div><div class="lbl">Не обнаружено</div></div>
+  </div>
+
+  <a class="btn" href="{% url 'inventory_export' session.id %}">⬇ Экспорт в Excel</a>
+  {% if session.status == "ACTIVE" %}
+    <a class="btn ghost" href="{% url 'inventory_scan' session.id %}" style="margin-left:8px">← Продолжить сканирование</a>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3><span class="pill red">Красные</span> — есть в базе, но не обнаружено ({{ red_devices|length }})</h3>
+  {% if red_devices %}
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Серийный №</th><th>Инвентарный №</th><th>Наименование</th><th>Тип</th><th>Статус</th><th>МОЛ</th><th>Локация</th></tr>
+    {% for d in red_devices %}
+    <tr>
+      <td>{{ d.serial_number }}</td>
+      <td>{{ d.inventory_number|default:"—" }}</td>
+      <td>{{ d.name }}</td>
+      <td>{{ d.get_device_type_display }}</td>
+      <td>{{ d.get_status_display }}</td>
+      <td>{{ d.mol.get_full_name|default:"—" }}</td>
+      <td>{{ d.location|default:"—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">Все устройства из базы отсканированы. 👍</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3><span class="pill yellow">Жёлтые</span> — отсканировано, но не числится в базе ({{ yellow_items|length }})</h3>
+  {% if yellow_items %}
+  <table>
+    <tr><th>Серийный №</th><th>Время</th></tr>
+    {% for it in yellow_items %}
+    <tr><td>{{ it.serial_number }}</td><td>{{ it.scanned_at|date:"d.m.Y H:i:s" }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Нет неучтённого оборудования.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h3><span class="pill green">Зелёные</span> — в базе и отсканировано ({{ green_items|length }})</h3>
+  {% if green_items %}
+  <div style="overflow-x:auto">
+  <table>
+    <tr><th>Серийный №</th><th>Инвентарный №</th><th>Наименование</th><th>Тип</th><th>МОЛ</th><th>Локация</th><th>Время</th></tr>
+    {% for it in green_items %}
+    <tr>
+      <td>{{ it.device.serial_number }}</td>
+      <td>{{ it.device.inventory_number|default:"—" }}</td>
+      <td>{{ it.device.name }}</td>
+      <td>{{ it.device.get_device_type_display }}</td>
+      <td>{{ it.device.mol.get_full_name|default:"—" }}</td>
+      <td>{{ it.device.location|default:"—" }}</td>
+      <td>{{ it.scanned_at|date:"H:i:s" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}<p class="muted">Ничего не отсканировано.</p>{% endif %}
+</div>
+
+<a class="btn ghost" href="{% url 'inventory_index' %}">← К списку</a>
+
+{% endblock %}

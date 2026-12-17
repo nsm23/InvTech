@@ -20,8 +20,9 @@ class CertificateLoginView(APIView):
                 {"error": "Сертификат не обнаружен"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        backend = CertificateBackend()
-        user = backend.authenticate(request, certificate_serial=certificate_serial)
+        user = CertificateBackend().authenticate(
+            request, certificate_serial=certificate_serial
+        )
 
         if not user:
             return Response(
@@ -29,19 +30,24 @@ class CertificateLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        refresh = RefreshToken.for_user(user)
-        locations = user.locations.all().values("city", "building", "floor", "place")
+        return _auth_response(user)
 
-        return Response(
-            {
-                "refresh": str(refresh),
-                "access": str(refresh.access_token),
-                "user": {
-                    "full_name": user.get_full_name(),
-                    "tab_number": user.tab_number,
-                    "email": user.email,
-                    "is_admin": user.is_admin,
-                    "locations": list(locations),
-                },
-            }
-        )
+
+def _auth_response(user):
+    """Единый формат ответа для входов по ЭЦП: токены + данные пользователя."""
+    refresh = RefreshToken.for_user(user)
+    locations = user.locations.all().values("city", "building", "floor", "place")
+
+    return Response(
+        {
+            "refresh": str(refresh),
+            "access": str(refresh.access_token),
+            "user": {
+                "full_name": user.get_full_name(),
+                "tab_number": user.tab_number,
+                "email": user.email,
+                "is_admin": user.is_admin,
+                "locations": list(locations),
+            },
+        }
+    )
