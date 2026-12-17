@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "documentationapp",
     "taskapp",
     "inventoryapp",
+    "integrationapp",
 ]
 
 MIDDLEWARE = [

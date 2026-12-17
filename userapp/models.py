@@ -1,4 +1,5 @@
 from django.db import models
+import logging
 import string
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
@@ -10,12 +11,14 @@ from transliterate import translit
 from locationapp.models import Location
 from certapp.utils import extract_serial_from_certificate
 
+logger = logging.getLogger("invtech.userapp")
+
 
 class User(AbstractUser):
-    """МОЛ"""
+    """Пользователь системы"""
 
     locations = models.ManyToManyField(
-        Location, related_name="user", blank=True, verbose_name="Локация"
+        Location, related_name="users", blank=True, verbose_name="Локация"
     )
     tab_number = models.CharField("Табельный номер", max_length=8, unique=True)
     position = models.CharField("Должность", max_length=200, blank=True)
@@ -38,7 +41,7 @@ class User(AbstractUser):
         "Дата последней смены пароля", auto_now_add=True
     )
     slug = models.SlugField("Slug", max_length=200, unique=True, blank=True)
-    created_at = models.DateTimeField("Дата создания", auto_now=True)
+    created_at = models.DateTimeField("Дата создания", auto_now_add=True)
     updated_at = models.DateTimeField("Дата изменения", auto_now=True)
     # created_by = models.ForeignKey("self", on_delete=models.PROTECT,
     #                               related_name="created_users",
@@ -88,8 +91,8 @@ class User(AbstractUser):
                 self.certificate_serial = extract_serial_from_certificate(
                     self.certificate_file
                 )
-            except Exception:
-                print((f"ошибка"))
+            except Exception as e:
+                logger.error(f"Ошибка извлечения certificate_serial из {self.certificate_file}: {e}")
                 self.certificate_serial = None
 
         super().save(*args, **kwargs)

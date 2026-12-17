@@ -1,7 +1,10 @@
+import logging
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from certapp.utils import extract_serial_from_certificate
 from .models import User
+
+logger = logging.getLogger("invtech.userapp")
 
 
 @admin.register(User)
@@ -37,7 +40,6 @@ class CustomUserAdmin(UserAdmin):
         "password_changed_at",
         "last_login",
         "date_joined",
-        "slug",
     )
 
     fieldsets = (
@@ -80,7 +82,7 @@ class CustomUserAdmin(UserAdmin):
         ),
     )
 
-    # создании нового пользователя
+    # создание нового пользователя
     add_fieldsets = (
         (
             None,
@@ -92,7 +94,6 @@ class CustomUserAdmin(UserAdmin):
                     "password2",
                     "first_name",
                     "last_name",
-                    "slug",
                     "email",
                     "tab_number",
                     "locations",
@@ -114,7 +115,7 @@ class CustomUserAdmin(UserAdmin):
             except Exception as e:
                 # Если ошибка — ставим None и логируем
                 obj.certificate_serial = None
-                print(f"Ошибка извлечения серийного номера: {e}")
+                logger.error(f"Ошибка извлечения серийного номера из сертификата: {e}")
         else:
             # Если файл удален — очищаем серийный номер
             obj.certificate_serial = None

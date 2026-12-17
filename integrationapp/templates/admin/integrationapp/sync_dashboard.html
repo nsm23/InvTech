@@ -1,0 +1,312 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+    &rsaquo; <a href="{% url 'admin:app_list' 'integrationapp' %}">Integrationapp</a>
+    &rsaquo; {{ title }}
+  </div>
+{% endblock %}
+
+{% block content %}
+<style>
+    .sync-dashboard {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+    
+    .sync-section {
+        background: #fff;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        padding: 20px;
+        margin-bottom: 20px;
+    }
+    
+    .sync-section h2 {
+        margin-top: 0;
+        color: #417690;
+        border-bottom: 2px solid #417690;
+        padding-bottom: 10px;
+    }
+    
+    .sync-buttons {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin: 20px 0;
+    }
+    
+    .sync-button {
+        display: inline-block;
+        padding: 12px 24px;
+        background: #417690;
+        color: #fff;
+        text-decoration: none;
+        border-radius: 4px;
+        font-weight: bold;
+        transition: background 0.2s;
+    }
+    
+    .sync-button:hover {
+        background: #205067;
+    }
+    
+    .sync-button.primary {
+        background: #79aec8;
+    }
+    
+    .sync-button.primary:hover {
+        background: #417690;
+    }
+    
+    .settings-info {
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 4px;
+        margin-bottom: 20px;
+    }
+    
+    .settings-info dt {
+        font-weight: bold;
+        color: #666;
+    }
+    
+    .settings-info dd {
+        margin-left: 0;
+        margin-bottom: 10px;
+    }
+    
+    .status-enabled {
+        color: #28a745;
+        font-weight: bold;
+    }
+    
+    .status-disabled {
+        color: #dc3545;
+        font-weight: bold;
+    }
+    
+    .logs-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 15px;
+    }
+    
+    .logs-table th {
+        background: #417690;
+        color: #fff;
+        padding: 10px;
+        text-align: left;
+        font-weight: bold;
+    }
+    
+    .logs-table td {
+        padding: 10px;
+        border-bottom: 1px solid #ddd;
+    }
+    
+    .logs-table tr:hover {
+        background: #f5f5f5;
+    }
+    
+    .status-success {
+        color: #28a745;
+        font-weight: bold;
+    }
+    
+    .status-partial {
+        color: #ffc107;
+        font-weight: bold;
+    }
+    
+    .status-failed {
+        color: #dc3545;
+        font-weight: bold;
+    }
+    
+    .empty-logs {
+        text-align: center;
+        padding: 40px;
+        color: #999;
+        font-style: italic;
+    }
+</style>
+
+<div class="sync-dashboard">
+    <h1>{{ title }}</h1>
+    
+    {% if messages %}
+    <ul class="messagelist">
+        {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+    
+    <!-- Настройки -->
+    <div class="sync-section">
+        <h2>⚙️ Настройки интеграции</h2>
+        
+        {% if settings %}
+        <div class="settings-info">
+            <dl>
+                <dt>Статус:</dt>
+                <dd>
+                    {% if settings.status == "ENABLED" %}
+                        <span class="status-enabled">✅ Включено</span>
+                    {% else %}
+                        <span class="status-disabled">❌ Отключено</span>
+                    {% endif %}
+                </dd>
+                
+                <dt>SAP интеграция:</dt>
+                <dd>
+                    {% if settings.sap_enabled %}
+                        <span class="status-enabled">✅ Включена</span>
+                    {% else %}
+                        <span class="status-disabled">❌ Отключена</span>
+                    {% endif %}
+                </dd>
+                
+                {% if settings.sap_api_url %}
+                <dt>SAP API URL:</dt>
+                <dd><code>{{ settings.sap_api_url }}</code></dd>
+                {% endif %}
+                
+                {% if settings.sap_last_sync_at %}
+                <dt>Последняя синхронизация:</dt>
+                <dd>{{ settings.sap_last_sync_at|date:"d.m.Y H:i:s" }}</dd>
+                {% else %}
+                <dt>Последняя синхронизация:</dt>
+                <dd><em>Не выполнялась</em></dd>
+                {% endif %}
+                
+                <dt>Автосинхронизация:</dt>
+                <dd>
+                    {% if settings.auto_sync_enabled %}
+                        <span class="status-enabled">✅ Включена</span>
+                    {% else %}
+                        <span class="status-disabled">❌ Отключена</span>
+                    {% endif %}
+                </dd>
+            </dl>
+            
+            <p>
+                <a href="{% url 'admin:integrationapp_integrationsettings_changelist' %}" class="button">
+                    Изменить настройки
+                </a>
+            </p>
+        </div>
+        {% else %}
+        <p>
+            Настройки не найдены. 
+            <a href="{% url 'admin:integrationapp_integrationsettings_add' %}">Создать настройки</a>
+        </p>
+        {% endif %}
+    </div>
+    
+    <!-- Кнопки синхронизации -->
+    <div class="sync-section">
+        <h2>🔄 Запуск синхронизации</h2>
+        
+        <p>Выберите тип синхронизации для запуска:</p>
+        
+        <div class="sync-buttons">
+            <a href="{% url 'admin:integration_sync_users' %}" class="sync-button" 
+               onclick="return confirm('Запустить синхронизацию пользователей?');">
+                👥 Синхронизировать пользователей
+            </a>
+            
+            <a href="{% url 'admin:integration_sync_devices' %}" class="sync-button"
+               onclick="return confirm('Запустить синхронизацию оборудования?');">
+                💻 Синхронизировать оборудование
+            </a>
+            
+            <a href="{% url 'admin:integration_sync_locations' %}" class="sync-button"
+               onclick="return confirm('Запустить синхронизацию локаций?');">
+                📍 Синхронизировать локации
+            </a>
+            
+            <a href="{% url 'admin:integration_sync_all' %}" class="sync-button primary"
+               onclick="return confirm('Запустить ПОЛНУЮ синхронизацию? Это может занять время.');">
+                🚀 Синхронизировать ВСЁ
+            </a>
+        </div>
+        
+        <p style="color: #666; font-size: 0.9em;">
+            <strong>Порядок синхронизации:</strong> Локации → Пользователи → Оборудование
+        </p>
+    </div>
+    
+    <!-- Последние синхронизации -->
+    <div class="sync-section">
+        <h2>📊 Последние синхронизации</h2>
+        
+        {% if recent_logs %}
+        <table class="logs-table">
+            <thead>
+                <tr>
+                    <th>Тип</th>
+                    <th>Статус</th>
+                    <th>Дата начала</th>
+                    <th>Длительность</th>
+                    <th>Всего</th>
+                    <th>Создано</th>
+                    <th>Обновлено</th>
+                    <th>Ошибки</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in recent_logs %}
+                <tr>
+                    <td>{{ log.get_sync_type_display }}</td>
+                    <td>
+                        {% if log.status == "SUCCESS" %}
+                            <span class="status-success">✅ Успешно</span>
+                        {% elif log.status == "PARTIAL" %}
+                            <span class="status-partial">⚠️ Частично</span>
+                        {% else %}
+                            <span class="status-failed">❌ Ошибка</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ log.started_at|date:"d.m.Y H:i:s" }}</td>
+                    <td>
+                        {% if log.duration_seconds %}
+                            {{ log.duration_seconds|floatformat:1 }}s
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td>{{ log.total_count }}</td>
+                    <td>{{ log.created_count }}</td>
+                    <td>{{ log.updated_count }}</td>
+                    <td>
+                        {% if log.error_count > 0 %}
+                            <span style="color: #dc3545;">{{ log.error_count }}</span>
+                        {% else %}
+                            0
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <p style="margin-top: 15px;">
+            <a href="{% url 'admin:integrationapp_synclog_changelist' %}">
+                Показать все логи синхронизации →
+            </a>
+        </p>
+        {% else %}
+        <div class="empty-logs">
+            <p>Нет записей о синхронизации</p>
+            <p>Запустите первую синхронизацию кнопками выше</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
