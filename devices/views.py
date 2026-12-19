@@ -396,6 +396,67 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
         return Response(events)
 
+    @action(detail=False, methods=["post"])
+    def mass_search(self, request):
+        """
+        Массовый поиск по списку значений.
+        Принимает JSON: {"values": ["SN-123", "SN-456", ...], "type": "serial|tab|arm"}
+        """
+        values = request.data.get("values", [])
+        search_type = request.data.get("type", "serial")
+        
+        if not values:
+            return Response(
+                {"error": "Не переданы значения для поиска"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        
+        # Ограничение на количество
+        if len(values) > 100:
+            return Response(
+                {"error": "Максимум 100 значений за один запрос"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        
+        devices = []
+        
+        if search_type == "serial":
+            # Частичный поиск по серийному номеру
+            for value in values:
+                found = Device.objects.filter(
+                    serial_number__icontains=value.strip(),
+                    is_active=True
+                )
+                devices.extend(found)
+        
+        elif search_type == "tab":
+            # Точный поиск по табельному номеру
+            for value in values:
+                found = Device.objects.filter(
+                    assigned_to__tab_number=value.strip(),
+                    is_active=True
+                )
+                devices.extend(found)
+        
+        elif search_type == "arm":
+            # Частичный поиск по АРМ
+            for value in values:
+                found = Device.objects.filter(
+                    arm__icontains=value.strip(),
+                    is_active=True
+                )
+                devices.extend(found)
+        
+        # Убираем дубликаты
+        unique_devices = list({d.id: d for d in devices}.values())
+        
+        serializer = DeviceListSerializer(unique_devices, many=True)
+        return Response({
+            "count": len(unique_devices),
+            "searched": len(values),
+            "results": serializer.data,
+        })
+
     # ==================== ТОЧНЫЙ ПОИСК ====================
 
     @action(detail=False, methods=["get"])

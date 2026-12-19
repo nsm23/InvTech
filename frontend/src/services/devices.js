@@ -40,3 +40,8 @@ export async function getDeviceFullHistory(serialNumber) {
   const { data } = await client.get(`/devices/${encodeURIComponent(serialNumber)}/full_history/`)
   return data
 }
+
+export async function massSearchDevices(values, type) {
+  const { data } = await client.post('/devices/mass_search/', { values, type })
+  return data
+}
