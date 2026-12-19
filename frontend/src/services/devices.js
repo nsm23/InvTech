@@ -15,3 +15,23 @@ export async function getDeviceBySerial(serialNumber) {
   const { data } = await client.get(`/devices/by_serial/?serial_number=${encodeURIComponent(serialNumber)}`)
   return data
 }
+
+export async function getDeviceByTabNumber(tabNumber) {
+  const { data } = await client.get(`/devices/by_user/?tab_number=${encodeURIComponent(tabNumber)}`)
+  return data
+}
+
+export async function getDeviceByArm(armName) {
+  const { data } = await client.get(`/devices/by_arm/?arm=${encodeURIComponent(armName)}`)
+  return data
+}
+
+export async function searchDevices(params) {
+  const { data } = await client.get('/devices/', { params })
+  return data
+}
+
+export async function getDeviceHistory(serialNumber) {
+  const { data } = await client.get(`/devices/${encodeURIComponent(serialNumber)}/history/`)
+  return data
+}
