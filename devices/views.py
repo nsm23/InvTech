@@ -191,6 +191,27 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 }
             )
 
+        # Проверка разрешённых переходов
+        VALID_TRANSITIONS = {
+            DeviceStatus.NEW: [DeviceStatus.PVH, DeviceStatus.RESERVED],
+            DeviceStatus.PVH: [DeviceStatus.ASSIGNED, DeviceStatus.RESERVED, DeviceStatus.WRITE_OFF],
+            DeviceStatus.ASSIGNED: [DeviceStatus.REPAIR, DeviceStatus.PVH, DeviceStatus.WRITE_OFF, DeviceStatus.RESERVED],
+            DeviceStatus.REPAIR: [DeviceStatus.ASSIGNED, DeviceStatus.PVH, DeviceStatus.WRITE_OFF],
+            DeviceStatus.WRITE_OFF: [DeviceStatus.WRITTEN_OFF, DeviceStatus.ASSIGNED],
+            DeviceStatus.WRITTEN_OFF: [],  # Конечный статус
+            DeviceStatus.RESERVED: [DeviceStatus.PVH, DeviceStatus.ASSIGNED],
+        }
+
+        allowed_transitions = VALID_TRANSITIONS.get(device.status, [])
+        if new_status not in allowed_transitions:
+            return Response(
+                {
+                    "error": f"Нельзя перевести из '{device.get_status_display()}' в '{dict(DeviceStatus.choices)[new_status]}'. "
+                             f"Разрешённые переходы: {[dict(DeviceStatus.choices)[s] for s in allowed_transitions]}"
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if new_status == DeviceStatus.ASSIGNED and not device.assigned_to:
             return Response(
                 {"error": 'Нельзя перевести в "Закреплен" без указания пользователя'},
@@ -278,7 +299,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def history(self, request, serial_number=None):
         """
-        История изменений оборудования.
+        История изменений оборудования (simple_history).
         """
         device = self.get_object()
         history_records = device.history.all().order_by("-history_date")
@@ -310,14 +331,70 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 }
             )
 
-        return Response(
-            {
-                "device_serial": device.serial_number,
-                "inventory_number": device.inventory_number,
-                "count": len(data),
-                "history": data,
-            }
-        )
+        return Response(data)
+
+    @action(detail=True, methods=["get"])
+    def full_history(self, request, serial_number=None):
+        """
+        Полная история устройства: simple_history + документы + инвентаризация.
+        """
+        from docapp.models import Document
+        from inventoryapp.models import InventoryItem
+        
+        device = self.get_object()
+        
+        # 1. Simple History (изменения модели)
+        history_records = device.history.all().order_by("-history_date")
+        events = []
+        
+        for record in history_records:
+            event_type = "change"
+            if "status" in str(record.changed_fields):
+                event_type = "status"
+            elif "assigned_to" in str(record.changed_fields):
+                event_type = "owner"
+            elif "location" in str(record.changed_fields):
+                event_type = "location"
+            
+            events.append({
+                "date": record.history_date,
+                "type": event_type,
+                "user": record.history_user.get_full_name() if record.history_user else "Система",
+                "user_tab": record.history_user.tab_number if record.history_user else None,
+                "description": f"Изменение: {', '.join(record.changed_fields)}",
+                "changes": {
+                    "changed_fields": list(record.changed_fields),
+                } if hasattr(record, 'changed_fields') else None,
+            })
+        
+        # 2. Документы
+        documents = Document.objects.filter(device=device).order_by("-created_at")
+        for doc in documents:
+            events.append({
+                "date": doc.created_at,
+                "type": "document",
+                "user": doc.created_by.get_full_name() if doc.created_by else "Система",
+                "user_tab": doc.created_by.tab_number if doc.created_by else None,
+                "description": f"Документ: {doc.get_doc_type_display()} - {doc.get_status_display()}",
+                "document_id": doc.id,
+            })
+        
+        # 3. Инвентаризация
+        inventory_items = InventoryItem.objects.filter(device=device).select_related("session").order_by("-scanned_at")
+        for item in inventory_items:
+            events.append({
+                "date": item.scanned_at,
+                "type": "inventory",
+                "user": item.session.started_by.get_full_name() if item.session.started_by else "Система",
+                "user_tab": item.session.started_by.tab_number if item.session.started_by else None,
+                "description": f"Инвентаризация: {item.session.name} - {'Найден' if item.found_in_db else 'Не найден'}",
+                "session_id": item.session.id,
+            })
+        
+        # Сортируем по дате (новые сверху)
+        events.sort(key=lambda x: x["date"], reverse=True)
+
+        return Response(events)
 
     # ==================== ТОЧНЫЙ ПОИСК ====================
 

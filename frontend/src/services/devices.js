@@ -35,3 +35,8 @@ export async function getDeviceHistory(serialNumber) {
   const { data } = await client.get(`/devices/${encodeURIComponent(serialNumber)}/history/`)
   return data
 }
+
+export async function getDeviceFullHistory(serialNumber) {
+  const { data } = await client.get(`/devices/${encodeURIComponent(serialNumber)}/full_history/`)
+  return data
+}

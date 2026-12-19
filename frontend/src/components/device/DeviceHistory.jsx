@@ -1,16 +1,21 @@
 import React, { useState, useEffect } from 'react';
-import { getDeviceHistory } from '../../services/devices';
+import { getDeviceFullHistory } from '../../services/devices';
 import { formatDateTime } from '../../utils/format';
 
 const DeviceHistory = ({ device, onClose }) => {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  
+  // Фильтры
+  const [filterType, setFilterType] = useState('all');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
 
   useEffect(() => {
     const loadHistory = async () => {
       try {
-        const data = await getDeviceHistory(device.serial_number);
+        const data = await getDeviceFullHistory(device.serial_number);
         setHistory(data || []);
       } catch (err) {
         setError(err.message || 'Ошибка загрузки истории');
@@ -22,32 +27,47 @@ const DeviceHistory = ({ device, onClose }) => {
     loadHistory();
   }, [device.serial_number]);
 
-  const getChangeTypeIcon = (change) => {
-    if (change.changes?.status) return '🔄';
-    if (change.changes?.assigned_to) return '👤';
-    if (change.changes?.location) return '📍';
-    if (change.changes?.arm) return '🔗';
-    return '📝';
+  const getEventIcon = (type) => {
+    const icons = {
+      status: '🔄',
+      owner: '👤',
+      location: '📍',
+      change: '📝',
+      document: '📄',
+      inventory: '📦',
+    };
+    return icons[type] || '📝';
   };
 
-  const getChangeDescription = (change) => {
-    const changes = [];
-    
-    if (change.changes?.status) {
-      changes.push(`Статус: ${change.changes.status.old || '—'} → ${change.changes.status.new}`);
-    }
-    if (change.changes?.assigned_to) {
-      changes.push(`Владелец: ${change.changes.assigned_to.old || '—'} → ${change.changes.assigned_to.new || '—'}`);
-    }
-    if (change.changes?.location) {
-      changes.push(`Локация: ${change.changes.location.old || '—'} → ${change.changes.location.new || '—'}`);
-    }
-    if (change.changes?.arm) {
-      changes.push(`АРМ: ${change.changes.arm.old || '—'} → ${change.changes.arm.new || '—'}`);
-    }
-    
-    return changes.length > 0 ? changes.join('; ') : 'Изменение записи';
+  const getEventLabel = (type) => {
+    const labels = {
+      status: 'Смена статуса',
+      owner: 'Смена владельца',
+      location: 'Смена локации',
+      change: 'Изменение',
+      document: 'Документ',
+      inventory: 'Инвентаризация',
+    };
+    return labels[type] || 'Событие';
   };
+
+  // Применяем фильтры
+  const filteredHistory = history.filter(event => {
+    // Фильтр по типу
+    if (filterType !== 'all' && event.type !== filterType) {
+      return false;
+    }
+    
+    // Фильтр по дате
+    if (filterDateFrom && new Date(event.date) < new Date(filterDateFrom)) {
+      return false;
+    }
+    if (filterDateTo && new Date(event.date) > new Date(filterDateTo + 'T23:59:59')) {
+      return false;
+    }
+    
+    return true;
+  });
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -59,6 +79,50 @@ const DeviceHistory = ({ device, onClose }) => {
             <span className="device-serial">({device.serial_number})</span>
           </div>
           <button className="btn-close" onClick={onClose}>✕</button>
+        </div>
+
+        {/* Фильтры */}
+        <div className="history-filters">
+          <div className="filter-group">
+            <label>Тип операции:</label>
+            <select value={filterType} onChange={(e) => setFilterType(e.target.value)}>
+              <option value="all">Все</option>
+              <option value="status">🔄 Смена статуса</option>
+              <option value="owner">👤 Смена владельца</option>
+              <option value="location">📍 Смена локации</option>
+              <option value="document">📄 Документы</option>
+              <option value="inventory">📦 Инвентаризация</option>
+            </select>
+          </div>
+          
+          <div className="filter-group">
+            <label>С даты:</label>
+            <input
+              type="date"
+              value={filterDateFrom}
+              onChange={(e) => setFilterDateFrom(e.target.value)}
+            />
+          </div>
+          
+          <div className="filter-group">
+            <label>По дату:</label>
+            <input
+              type="date"
+              value={filterDateTo}
+              onChange={(e) => setFilterDateTo(e.target.value)}
+            />
+          </div>
+          
+          <button
+            className="btn-reset-filters"
+            onClick={() => {
+              setFilterType('all');
+              setFilterDateFrom('');
+              setFilterDateTo('');
+            }}
+          >
+            Сбросить
+          </button>
         </div>
 
         <div className="modal-body">
@@ -75,30 +139,33 @@ const DeviceHistory = ({ device, onClose }) => {
             </div>
           )}
 
-          {!loading && !error && history.length === 0 && (
+          {!loading && !error && filteredHistory.length === 0 && (
             <div className="empty-state">
-              <p>История изменений пуста</p>
+              <p>История пуста</p>
             </div>
           )}
 
-          {!loading && !error && history.length > 0 && (
+          {!loading && !error && filteredHistory.length > 0 && (
             <div className="history-timeline">
-              {history.map((item, index) => (
-                <div key={item.id || index} className="history-item">
+              {filteredHistory.map((event, index) => (
+                <div key={index} className="history-item">
                   <div className="history-date">
-                    {formatDateTime(item.history_date)}
+                    {formatDateTime(event.date)}
                   </div>
                   <div className="history-content">
                     <div className="history-icon">
-                      {getChangeTypeIcon(item)}
+                      {getEventIcon(event.type)}
                     </div>
                     <div className="history-details">
-                      <div className="history-change">
-                        {getChangeDescription(item)}
+                      <div className="history-type">
+                        {getEventLabel(event.type)}
                       </div>
-                      {item.history_user && (
+                      <div className="history-description">
+                        {event.description}
+                      </div>
+                      {event.user && (
                         <div className="history-user">
-                          Изменил: {item.history_user}
+                          {event.user} {event.user_tab && `(${event.user_tab})`}
                         </div>
                       )}
                     </div>
@@ -110,6 +177,9 @@ const DeviceHistory = ({ device, onClose }) => {
         </div>
 
         <div className="modal-footer">
+          <span className="history-count">
+            Найдено: {filteredHistory.length} из {history.length}
+          </span>
           <button className="btn btn-primary" onClick={onClose}>
             Закрыть
           </button>
