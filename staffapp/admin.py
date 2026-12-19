@@ -4,7 +4,10 @@ Admin interface для staffapp — справочник сотрудников 
 import logging
 from django.contrib import admin
 from django.utils.html import format_html
+from django.http import HttpResponse
+from django.urls import path
 from .models import OrganizationUnit, Employee
+from .services import create_organization_unit_template, create_employee_template
 
 logger = logging.getLogger("invtech.staffapp")
 
@@ -47,6 +50,7 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
     list_filter = ("unit_type", "parent")
     search_fields = ("name", "code")
     readonly_fields = ("get_full_path", "children_count", "employees_count")
+    actions = ["download_template"]
     
     fieldsets = (
         (None, {
@@ -56,6 +60,32 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
             "fields": ("get_full_path", "children_count", "employees_count"),
         }),
     )
+    
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                'download-template/',
+                self.admin_site.admin_view(self.download_template_view),
+                name='staffapp_organizationunit_download_template',
+            ),
+        ]
+        return custom_urls + urls
+    
+    def download_template_view(self, request):
+        """Скачать шаблон Excel для подразделений"""
+        output = create_organization_unit_template()
+        response = HttpResponse(
+            output.read(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="organization_units_template.xlsx"'
+        return response
+    
+    def download_template(self, request, queryset):
+        """Action для скачивания шаблона"""
+        return self.download_template_view(request)
+    download_template.short_description = "📥 Скачать шаблон Excel"
     
     def get_full_path(self, obj):
         """Полный путь подразделения"""
@@ -117,6 +147,7 @@ class EmployeeAdmin(admin.ModelAdmin):
         "created_at",
         "updated_at",
     )
+    actions = ["download_template"]
     
     fieldsets = (
         ("Основные данные", {
@@ -153,6 +184,32 @@ class EmployeeAdmin(admin.ModelAdmin):
             ),
         }),
     )
+    
+    def get_urls(self):
+        urls = super().get_urls()
+        custom_urls = [
+            path(
+                'download-template/',
+                self.admin_site.admin_view(self.download_template_view),
+                name='staffapp_employee_download_template',
+            ),
+        ]
+        return custom_urls + urls
+    
+    def download_template_view(self, request):
+        """Скачать шаблон Excel для сотрудников"""
+        output = create_employee_template()
+        response = HttpResponse(
+            output.read(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        )
+        response['Content-Disposition'] = 'attachment; filename="employees_template.xlsx"'
+        return response
+    
+    def download_template(self, request, queryset):
+        """Action для скачивания шаблона"""
+        return self.download_template_view(request)
+    download_template.short_description = "📥 Скачать шаблон Excel"
     
     def short_name(self, obj):
         """Краткое имя (Фамилия И.О.)"""
