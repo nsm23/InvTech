@@ -324,7 +324,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def by_serial(self, request):
         """
-        Точный поиск по серийному номеру
+        Частичный поиск по серийному номеру (contains)
         """
         serial = request.query_params.get("serial")
         if not serial:
@@ -333,15 +333,24 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            device = Device.objects.get(serial_number=serial)
-            serializer = self.get_serializer(device)
-            return Response(serializer.data)
-        except Device.DoesNotExist:
+        devices = Device.objects.filter(
+            serial_number__icontains=serial, is_active=True
+        )
+        
+        if not devices.exists():
             return Response(
-                {"error": f"Оборудование с серийным номером {serial} не найдено"},
+                {"error": f"Оборудование с серийным номером '{serial}' не найдено"},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+        # Если найдено одно устройство — возвращаем детали
+        if devices.count() == 1:
+            serializer = self.get_serializer(devices.first())
+            return Response(serializer.data)
+        
+        # Если несколько — возвращаем список
+        serializer = DeviceListSerializer(devices, many=True)
+        return Response({"count": devices.count(), "results": serializer.data})
 
     @action(detail=False, methods=["get"])
     def by_inventory(self, request):

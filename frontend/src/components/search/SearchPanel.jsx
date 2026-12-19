@@ -42,9 +42,9 @@ const SearchPanel = ({
           type="text"
           className="search-input"
           placeholder={
-            searchType === 'serial' ? 'Введите серийный номер...' :
+            searchType === 'serial' ? 'Введите часть серийного номера...' :
             searchType === 'tab' ? 'Введите табельный номер...' :
-            'Введите наименование АРМ...'
+            'Введите часть наименования АРМ...'
           }
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -65,20 +65,21 @@ const SearchPanel = ({
         <ul>
           {searchType === 'serial' && (
             <>
-              <li>Точный поиск по серийному номеру</li>
-              <li>Например: SN-12345</li>
+              <li>Частичный поиск по серийному номеру</li>
+              <li>Например: <code>12345</code> найдёт SN-12345, ABC-12345-XYZ</li>
             </>
           )}
           {searchType === 'tab' && (
             <>
-              <li>Поиск устройств по табельному номеру сотрудника</li>
-              <li>Например: 00000123</li>
+              <li>Точный поиск по табельному номеру</li>
+              <li>Например: <code>00000123</code></li>
             </>
           )}
           {searchType === 'arm' && (
             <>
-              <li>Поиск всех устройств АРМ по наименованию</li>
-              <li>Например: АРМ-001</li>
+              <li>Частичный поиск по наименованию АРМ</li>
+              <li>Например: <code>MSK</code> найдёт MSK-115499, MSK-115500</li>
+              <li>Например: <code>115499</code> найдёт MSK-115499, PROD-115499</li>
             </>
           )}
         </ul>

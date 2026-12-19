@@ -34,10 +34,20 @@ const DashboardPage = () => {
         case 'serial':
           result = await getDeviceBySerial(searchQuery);
           if (result) {
-            setDevice(result);
-            if (result.arm) {
-              const armDevices = await searchDevices({ arm: result.arm });
-              setArmDevices(armDevices.filter(d => d.serial_number !== result.serial_number));
+            // Если вернулся один объект — показываем карточку
+            if (result.serial_number) {
+              setDevice(result);
+              if (result.arm) {
+                const armDevices = await searchDevices({ arm: result.arm });
+                setArmDevices(armDevices.filter(d => d.serial_number !== result.serial_number));
+              }
+            }
+            // Если вернулся список — показываем список
+            else if (result.results) {
+              setArmDevices(result.results);
+              if (result.results.length === 1) {
+                setDevice(result.results[0]);
+              }
             }
           } else {
             setError('Устройство не найдено');
@@ -46,10 +56,10 @@ const DashboardPage = () => {
           
         case 'tab':
           result = await getDeviceByTabNumber(searchQuery);
-          if (result && result.length > 0) {
-            setArmDevices(result);
-            if (result.length === 1) {
-              setDevice(result[0]);
+          if (result && result.results && result.results.length > 0) {
+            setArmDevices(result.results);
+            if (result.results.length === 1) {
+              setDevice(result.results[0]);
             }
           } else {
             setError('Устройства не найдены');
@@ -58,9 +68,9 @@ const DashboardPage = () => {
           
         case 'arm':
           result = await getDeviceByArm(searchQuery);
-          if (result && result.length > 0) {
-            setArmDevices(result);
-            setDevice(result[0]);
+          if (result && result.results && result.results.length > 0) {
+            setArmDevices(result.results);
+            setDevice(result.results[0]);
           } else {
             setError('АРМ не найден');
           }
