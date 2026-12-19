@@ -36,9 +36,9 @@ class UserSerializer(serializers.ModelSerializer):
             "slug",
             "position",
             "department",
+            "role",
             "locations",
             "locations_ids",
-            "is_admin",
             "is_active",
             "certificate_serial",
             "password_changed_at",
@@ -92,19 +92,22 @@ class UserSerializer(serializers.ModelSerializer):
         return instance
 
     def to_representation(self, instance):
-        """Динамические поля для просмотра взависимости от прав"""
+        """Динамические поля для просмотра в зависимости от прав"""
         data = super().to_representation(instance)
         request = self.context.get("request")
 
         if not request or not request.user or not request.user.is_authenticated:
             return {}
 
-        if request.user.is_admin or request.user.is_staff:
+        # Админ или staff — видит все данные
+        user = request.user
+        is_admin = (hasattr(user, "role") and user.role == user.Role.ADMIN) or getattr(user, "is_admin", False)
+        if is_admin or user.is_staff:
             return data
 
         # Свой профиль — полные данные, чужие — только базовые поля
         if instance == request.user:
             return data
 
-        allowed_fields = ["full_name", "tab_number", "email"]
+        allowed_fields = ["full_name", "tab_number", "email", "role"]
         return {key: value for key, value in data.items() if key in allowed_fields}

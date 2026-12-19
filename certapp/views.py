@@ -54,7 +54,7 @@ def _auth_response(user):
                 "full_name": user.get_full_name(),
                 "tab_number": user.tab_number,
                 "email": user.email,
-                "is_admin": user.is_admin,
+                "role": user.role,
                 "locations": list(locations),
             },
         }

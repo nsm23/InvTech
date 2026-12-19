@@ -17,6 +17,13 @@ logger = logging.getLogger("invtech.userapp")
 class User(AbstractUser):
     """Пользователь системы"""
 
+    class Role(models.TextChoices):
+        ADMIN = "ADMIN", "Администратор"
+        MOL = "MOL", "МОЛ"
+        USER = "USER", "Пользователь"
+        OBSERVER = "OBSERVER", "Наблюдатель"
+        INSPECTOR = "INSPECTOR", "Проверяющий"
+
     locations = models.ManyToManyField(
         Location, related_name="users", blank=True, verbose_name="Локация"
     )
@@ -32,9 +39,17 @@ class User(AbstractUser):
     certificate_serial = models.CharField(
         "Серийный номер", max_length=300, unique=True, blank=True, null=True
     )
-    is_admin = models.BooleanField("Администратор", default=False)
+    role = models.CharField(
+        "Роль",
+        max_length=20,
+        choices=Role.choices,
+        default=Role.USER,
+        db_index=True,
+    )
+    # Устаревшие поля — будут удалены после миграции данных
+    is_admin = models.BooleanField("Администратор (устарело)", default=False)
     is_mol = models.BooleanField(
-        "Материально ответственное лицо",
+        "МОЛ (устарело)",
         default=False,
     )
     password_changed_at = models.DateTimeField(
@@ -67,18 +82,18 @@ class User(AbstractUser):
     )
 
     class Meta:
-        verbose_name = "МОЛ"
-        verbose_name_plural = "МОЛы"
+        verbose_name = "Пользователь"
+        verbose_name_plural = "Пользователи"
         ordering = ["last_name", "first_name"]
         indexes = [
             models.Index(fields=["tab_number"]),
             models.Index(fields=["certificate_serial"]),
             models.Index(fields=["created_at"]),
+            models.Index(fields=["role"]),
         ]
 
     def __str__(self):
-        role = "Администратор" if self.is_admin else "МОЛ"
-        return f"{self.get_full_name()} ({self.tab_number} - {role})"
+        return f"{self.get_full_name()} ({self.tab_number} — {self.get_role_display()})"
 
     def save(self, *args, **kwargs):
         if not self.slug and self.first_name and self.last_name:
@@ -117,3 +132,43 @@ class User(AbstractUser):
 
     def get_location(self):
         return self.locations.first()
+
+    # =========================================================================
+    # Helper-методы для ролей
+    # =========================================================================
+
+    @property
+    def is_admin_role(self) -> bool:
+        """Пользователь — администратор"""
+        return self.role == self.Role.ADMIN
+
+    @property
+    def is_mol_role(self) -> bool:
+        """Пользователь — МОЛ"""
+        return self.role == self.Role.MOL
+
+    @property
+    def is_observer_role(self) -> bool:
+        """Пользователь — наблюдатель (только просмотр)"""
+        return self.role == self.Role.OBSERVER
+
+    @property
+    def is_inspector_role(self) -> bool:
+        """Пользователь — проверяющий (инвентаризация)"""
+        return self.role == self.Role.INSPECTOR
+
+    def can_manage_devices(self) -> bool:
+        """Может управлять оборудованием (админ или МОЛ)"""
+        return self.role in (self.Role.ADMIN, self.Role.MOL)
+
+    def can_sign_documents(self) -> bool:
+        """Может подписывать документы (админ или МОЛ)"""
+        return self.role in (self.Role.ADMIN, self.Role.MOL)
+
+    def can_view_all(self) -> bool:
+        """Может видеть все данные (админ, МОЛ, наблюдатель)"""
+        return self.role in (self.Role.ADMIN, self.Role.MOL, self.Role.OBSERVER)
+
+    def can_manage_inventory(self) -> bool:
+        """Может проводить инвентаризацию (админ, МОЛ, проверяющий)"""
+        return self.role in (self.Role.ADMIN, self.Role.MOL, self.Role.INSPECTOR)

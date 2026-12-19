@@ -10,6 +10,7 @@ from django.utils.crypto import get_random_string
 from datetime import timedelta
 
 from devices.models import Device, DeviceStatus
+from devices.permissions import IsAdminUser, IsAdminOrMOL
 from locationapp.models import Location
 from userapp.models import User
 from notificationapp.services import (
@@ -25,26 +26,6 @@ from .serializers import (
     SigningTokenSerializer,
     DocumentSignSerializer,
 )
-
-
-class IsAdminUser(IsAuthenticated):
-    """Разрешить только админам"""
-
-    def has_permission(self, request, view):
-        return bool(
-            request.user and request.user.is_authenticated and request.user.is_admin
-        )
-
-
-class IsAdminOrMOL(IsAuthenticated):
-    """Разрешить админам и МОЛ"""
-
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and (request.user.is_admin or request.user.is_mol)
-        )
 
 
 class DocumentViewSet(viewsets.ModelViewSet):

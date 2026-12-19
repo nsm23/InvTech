@@ -15,14 +15,13 @@ class CustomUserAdmin(UserAdmin):
         "email",
         "first_name",
         "last_name",
-        "is_admin",
-        "is_mol",
+        "role",
         "is_active",
         "certificate_serial",
         "slug",
     )
 
-    list_filter = ("is_admin", "is_mol", "is_active", "locations")
+    list_filter = ("role", "is_active", "locations")
 
     search_fields = (
         "tab_number",
@@ -58,14 +57,14 @@ class CustomUserAdmin(UserAdmin):
             },
         ),
         (
-            "Локации и права",
-            {"fields": ("locations", "is_admin", "is_mol", "is_active", "is_staff")},
+            "Роль и локации",
+            {"fields": ("role", "locations", "is_active", "is_staff")},
         ),
         (
             "ЭЦП (КриптоПро)",
             {
                 "fields": ("certificate_file", "certificate_serial"),
-                "classes": ("collapse",),  # свернуто
+                "classes": ("collapse",),
                 "description": "Загрузите публичный сертификат пользователя в формате .cer",
             },
         ),
@@ -96,9 +95,8 @@ class CustomUserAdmin(UserAdmin):
                     "last_name",
                     "email",
                     "tab_number",
+                    "role",
                     "locations",
-                    "is_admin",
-                    "is_mol",
                     "is_active",
                 ),
             },

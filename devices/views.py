@@ -12,7 +12,7 @@ from .permissions import (
     IsAdminUser,
     IsAdminOrMOL,
     IsAdminOrMOLOrOwner,
-    CanAssignedDevice,
+    CanAssignDevice,
     DeleteDevice,
 )
 from userapp.models import User
@@ -50,7 +50,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
             return [IsAuthenticated(), DeleteDevice()]
 
         if self.action in ["assign_to_user", "return_to_pvh"]:
-            return [IsAuthenticated(), CanAssignedDevice()]
+            return [IsAuthenticated(), CanAssignDevice()]
 
         if self.action in ["update", "partial_update", "change_status"]:
             return [IsAuthenticated(), IsAdminOrMOL()]
