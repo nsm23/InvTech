@@ -5,6 +5,7 @@ from simple_history.models import HistoricalRecords
 from django.utils.translation import gettext_lazy as _
 from userapp.models import User
 from locationapp.models import Location
+from staffapp.models import Employee
 
 
 class DeviceType(models.TextChoices):
@@ -67,12 +68,12 @@ class Device(models.Model):
         verbose_name="МОЛ",
     )
     assigned_to = models.ForeignKey(
-        User,
+        Employee,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="assigned_devices",
-        verbose_name="текущий пользователь",
+        related_name="devices",
+        verbose_name="закреплён за сотрудником",
     )
     location = models.ForeignKey(
         Location,
