@@ -17,11 +17,7 @@ from .permissions import (
 )
 from userapp.models import User
 from notificationapp.services import (
-    notify_new_equipment,
     notify_equipment_status_changed,
-    notify_equipment_to_repair,
-    notify_equipment_from_repair,
-    notify_equipment_writeoff,
 )
 
 
@@ -104,8 +100,8 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
         device.assign_to_user(user)
 
-        # Уведомляем пользователя о новом закреплённом оборудовании
-        notify_new_equipment(device, user)
+        # Уведомляем пользователя о закреплении оборудования
+        notify_equipment_status_changed(device, user, "NEW", device.status)
 
         return Response(
             {
@@ -254,21 +250,6 @@ class DeviceViewSet(viewsets.ModelViewSet):
             old_display = dict(DeviceStatus.choices).get(old_status, old_status)
             new_display = device.get_status_display()
             notify_equipment_status_changed(device, recipient, old_display, new_display)
-
-        # Отдельные уведомления для ремонта и списания
-        if new_status == DeviceStatus.REPAIR and recipient:
-            notify_equipment_to_repair(device, recipient)
-        elif (
-            old_status == DeviceStatus.REPAIR
-            and new_status != DeviceStatus.REPAIR
-            and recipient
-        ):
-            notify_equipment_from_repair(device, recipient)
-        elif (
-            new_status in (DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF)
-            and recipient
-        ):
-            notify_equipment_writeoff(device, recipient)
 
         return Response(
             {

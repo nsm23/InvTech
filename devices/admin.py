@@ -136,6 +136,7 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
         "change_status_to_write_off",
         "change_status_to_written_off",
         "change_status_to_reserved",
+        "export_labels_csv",
     ]
 
     def location_display(self, obj):
@@ -257,3 +258,14 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     def has_delete_permission(self, request, obj=None):
         """Запрещаем физическое удаление"""
         return False
+
+    # --- Экспорт CSV для наклеек ---
+
+    def export_labels_csv(self, request, queryset):
+        """Экспорт CSV для печати наклеек на Brother P900W"""
+        from qrapp.services import generate_labels_csv_response
+
+        response = generate_labels_csv_response(queryset, filename="labels.csv")
+        return response
+
+    export_labels_csv.short_description = "🏷️ Экспорт CSV для наклеек (Brother P900W)"

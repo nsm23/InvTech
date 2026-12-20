@@ -238,11 +238,6 @@ CELERY_BEAT_SCHEDULE = {
         "task": "taskapp.tasks.check_password_expiry",
         "schedule": crontab(hour=9, minute=0),
     },
-    # Каждый час проверяем дедлайны подписания документов
-    "check-document-signing-deadlines-hourly": {
-        "task": "taskapp.tasks.check_document_signing_deadlines",
-        "schedule": crontab(minute=0),
-    },
 }
 
 # =============================================================================

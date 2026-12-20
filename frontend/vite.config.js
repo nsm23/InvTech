@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
   export default defineConfig({
     plugins: [react()],
     server: {
+      host: '0.0.0.0',
       port: 5173,
       // https:true тут НЕ работает: в Vite 5 без @vitejs/plugin-basic-ssl
       // сертификат не генерируется, порт остаётся на чистом HTTP. Открывай

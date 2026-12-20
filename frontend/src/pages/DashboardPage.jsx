@@ -5,6 +5,7 @@ import DeviceCard from '../components/ui/DeviceCard';
 import SearchPanel from '../components/search/SearchPanel';
 import DeviceHistory from '../components/device/DeviceHistory';
 import MassSearchResults from '../components/search/MassSearchResults';
+import LabelPrinterModal from '../components/labels/LabelPrinterModal';
 import '../styles/dashboard.css';
 
 const DashboardPage = () => {
@@ -19,6 +20,7 @@ const DashboardPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [showLabelPrinter, setShowLabelPrinter] = useState(false);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
@@ -132,9 +134,12 @@ const DashboardPage = () => {
             </div>
             <div className="col-12 col-md d-none d-md-block">
               <nav className="header-nav">
-                <a href="/documents" className="nav-link">Документы</a>
-                <a href="/analytics" className="nav-link">Аналитика</a>
-                <a href="/inventory" className="nav-link">Инвентаризация</a>
+                <a href="/documents" className="nav-link">📄 Документы</a>
+                <a href="/analytics" className="nav-link">📊 Аналитика</a>
+                <a href="/inventory" className="nav-link">🔫 Инвентаризация</a>
+                <button className="nav-link nav-link-button" onClick={() => setShowLabelPrinter(true)}>
+                  🏷️ Печать наклеек
+                </button>
               </nav>
             </div>
             <div className="col-12 col-md-auto">
@@ -166,7 +171,10 @@ const DashboardPage = () => {
               <nav className="header-nav-mobile">
                 <a href="/documents" className="nav-link-mobile">📄 Документы</a>
                 <a href="/analytics" className="nav-link-mobile">📊 Аналитика</a>
-                <a href="/inventory" className="nav-link-mobile">📦 Инвентаризация</a>
+                <a href="/inventory" className="nav-link-mobile">🔫 Инвентаризация</a>
+                <button className="nav-link-mobile nav-link-mobile-button" onClick={() => setShowLabelPrinter(true)}>
+                  🏷️ Печать наклеек
+                </button>
               </nav>
             </div>
           </div>
@@ -258,6 +266,7 @@ const DashboardPage = () => {
                   armDevices={armDevices}
                   onDeviceSelect={handleDeviceSelect}
                   onShowHistory={() => setShowHistory(true)}
+                  onPrintLabels={() => setShowLabelPrinter(true)}
                 />
               )}
 
@@ -287,6 +296,14 @@ const DashboardPage = () => {
         <DeviceHistory
           device={device}
           onClose={() => setShowHistory(false)}
+        />
+      )}
+
+      {/* Label Printer Modal */}
+      {showLabelPrinter && (
+        <LabelPrinterModal
+          devices={[device, ...armDevices]}
+          onClose={() => setShowLabelPrinter(false)}
         />
       )}
 

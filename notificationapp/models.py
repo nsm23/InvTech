@@ -13,28 +13,16 @@ class NotificationType(models.TextChoices):
         "DOCUMENT_SIGNING_REQUIRED",
         _("Требуется подписание документа"),
     )
-    DOCUMENT_SIGNING_SOON = ("DOCUMENT_SIGNING_SOON", _("Истекает срок подписания"))
-    DOCUMENT_SIGNING_EXPIRED = ("DOCUMENT_SIGNING_EXPIRED", _("Срок подписания истёк"))
     DOCUMENT_SIGNED = ("DOCUMENT_SIGNED", _("Документ подписан"))
 
     # Оборудование
-    NEW_EQUIPMENT = "NEW_EQUIPMENT", _("Новое оборудование")
     EQUIPMENT_STATUS_CHANGED = (
         "EQUIPMENT_STATUS_CHANGED",
-        _("Изменелся статуса оборудования"),
+        _("Статус оборудования изменён"),
     )
-    EQUIPMENT_TO_REPAIR = ("EQUIPMENT_TO_REPAIR", _("Оборудование в ремонте"))
-    EQUIPMENT_FROM_REPAIR = (
-        "EQUIPMENT_FROM_REPAIR",
-        _("Оборудование вернулось из ремонта"),
-    )
-    EQUIPMENT_WRITEOFF = ("EQUIPMENT_WRITEOFF", _("Оборудование на списании"))
 
     # Безопасность
     PASSWORD_EXPIRING = "PASSWORD_EXPIRING", _("Срок пароля истекает")
-
-    # Пользователи
-    NEW_USER = "NEW_USER", _("Новый пользователь в системе")
 
 
 class Notification(models.Model):
@@ -92,11 +80,10 @@ class NotificationSettings(models.Model):
     email_enabled = models.BooleanField("Email уведомления", default=True)
     in_app_enabled = models.BooleanField("В приложении", default=True)
 
-    # Типы уведомлений
-    document_signing = models.BooleanField("Подписание документов", default=True)
-    equipment_changes = models.BooleanField("Изменения оборудования", default=True)
-    password_expiring = models.BooleanField("Срок пароля", default=True)
-    new_users = models.BooleanField("Новые пользователи", default=True)
+    # Типы уведомлений (упрощённо)
+    documents = models.BooleanField("Документы", default=True)
+    equipment = models.BooleanField("Оборудование", default=True)
+    security = models.BooleanField("Безопасность", default=True)
 
     class Meta:
         verbose_name = "Настройка уведомления"

@@ -79,6 +79,20 @@
   border-color: rgba(255, 255, 255, 0.4);
 }
 
+.nav-link-button {
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--vtb-white);
+}
+
+.nav-link-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
 .header-user {
   display: flex;
   align-items: center;
@@ -893,6 +907,106 @@
   box-shadow: 0 4px 8px rgba(0, 51, 160, 0.2);
 }
 
+.btn-success {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  color: white;
+  box-shadow: 0 4px 8px rgba(40, 167, 69, 0.2);
+}
+
+.btn-success:hover {
+  background: linear-gradient(135deg, #20c997 0%, #28a745 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 12px rgba(40, 167, 69, 0.3);
+}
+
+/* Label Printer Modal */
+.label-printer-modal {
+  max-width: 700px;
+}
+
+.label-printer-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--vtb-gray-border);
+}
+
+.control-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn-small {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  border-radius: 6px;
+}
+
+.selected-count {
+  font-weight: 600;
+  color: var(--vtb-blue);
+}
+
+.devices-list-labels {
+  max-height: 400px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.device-label-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--vtb-white);
+  border: 2px solid var(--vtb-gray-border);
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+
+.device-label-item.selected {
+  border-color: var(--vtb-blue);
+  background: #f0f7ff;
+}
+
+.device-label-item:hover {
+  border-color: var(--vtb-light-blue);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.device-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: var(--vtb-blue);
+}
+
+.device-label-info {
+  flex: 1;
+}
+
+.device-label-name {
+  font-weight: 600;
+  color: var(--vtb-gray-text);
+  margin-bottom: 0.25rem;
+}
+
+.device-label-serial,
+.device-label-inv {
+  font-family: 'Courier New', monospace;
+  font-size: 0.85rem;
+  color: var(--vtb-blue);
+  font-weight: 600;
+}
+
+.device-label-inv {
+  color: #666;
+}
+
 .btn:active {
   transform: translateY(0);
 }
@@ -1289,6 +1403,19 @@
   }
   
   .nav-link-mobile:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .nav-link-mobile-button {
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--vtb-white);
+  }
+
+  .nav-link-mobile-button:hover {
     background: rgba(255, 255, 255, 0.2);
   }
   

@@ -12,8 +12,6 @@ from userapp.models import User
 from notificationapp.models import Notification, NotificationType
 from notificationapp.services import (
     notify_password_expiring,
-    notify_document_signing_soon,
-    notify_document_signing_expired,
 )
 
 
@@ -73,71 +71,3 @@ def check_password_expiry():
                 sent += 1
 
     return f"Проверено паролей, отправлено уведомлений: {sent}"
-
-
-@shared_task
-def check_document_signing_deadlines():
-    """
-    Периодическая проверка сроков подписания документов.
-
-    Уведомляет о приближающемся истечении (за 2 дня до) и
-    об истёкшем сроке подписания.
-    """
-    from docapp.models import SigningToken, DocumentStatus
-
-    now = timezone.now()
-    soon_sent = 0
-    expired_sent = 0
-
-    # Действующие токены (не использованные и не истёкшие)
-    active_tokens = SigningToken.objects.filter(
-        used=False, expires_at__gt=now
-    ).select_related("document", "document__device")
-
-    for token in active_tokens:
-        doc = token.document
-
-        # Пропускаем уже подписанные документы
-        if doc.status == DocumentStatus.COMPLETED:
-            continue
-
-        time_left = token.expires_at - now
-
-        # За 2 дня до истечения — предупреждаем
-        if timedelta(days=1) < time_left <= timedelta(days=2):
-            # Получаем подписанта, кому адресован токен
-            signer = doc.signers.filter(role=token.role).first()
-            if signer and signer.user:
-                existing = Notification.objects.filter(
-                    recipient=signer.user,
-                    notification_type=NotificationType.DOCUMENT_SIGNING_SOON,
-                    document_id=doc.id,
-                    created_at__date=now.date(),
-                ).exists()
-                if not existing:
-                    notify_document_signing_soon(doc, signer.user)
-                    soon_sent += 1
-
-    # Истёкшие токены — документы, чей срок подписания прошёл
-    expired_tokens = SigningToken.objects.filter(
-        used=False, expires_at__lte=now
-    ).select_related("document", "document__device")
-
-    for token in expired_tokens:
-        doc = token.document
-        if doc.status == DocumentStatus.COMPLETED:
-            continue
-
-        signer = doc.signers.filter(role=token.role).first()
-        if signer and signer.user:
-            existing = Notification.objects.filter(
-                recipient=signer.user,
-                notification_type=NotificationType.DOCUMENT_SIGNING_EXPIRED,
-                document_id=doc.id,
-                created_at__date=now.date(),
-            ).exists()
-            if not existing:
-                notify_document_signing_expired(doc, signer.user)
-                expired_sent += 1
-
-    return f"Скоро: {soon_sent}, просрочено: {expired_sent}"

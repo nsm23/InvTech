@@ -1,7 +1,7 @@
 import React from 'react';
 import StatusBadge from './StatusBadge';
 
-const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory }) => {
+const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrintLabels }) => {
   // Иконка типа устройства
   const getDeviceIcon = (type) => {
     const icons = {
@@ -132,6 +132,9 @@ const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory }) => {
       <div className="device-actions">
         <button className="btn btn-primary" onClick={onShowHistory} title="Просмотреть историю изменений">
           📜 История
+        </button>
+        <button className="btn btn-success" onClick={onPrintLabels} title="Печать наклеек">
+          🏷️ Печать наклеек
         </button>
         <button className="btn btn-secondary" title="Редактировать устройство">
           ✏️ Редактировать
