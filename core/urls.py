@@ -23,9 +23,10 @@ from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from userapp.views import UserViewSet
 from certapp.views import CertificateLoginView
-from devices.views import DeviceViewSet
+from devices.views import DeviceViewSet, dashboard_stats
 from docapp.views import DocumentViewSet
 from notificationapp.views import NotificationViewSet, NotificationSettingsViewSet
+from dismissals.views import DismissalViewSet, create_from_email
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
@@ -37,6 +38,7 @@ router.register(
     NotificationSettingsViewSet,
     basename="notification-settings",
 )
+router.register(r"dismissals", DismissalViewSet, basename="dismissal")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -45,6 +47,10 @@ urlpatterns = [
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     # API
     path("api/", include(router.urls)),
+    # Dashboard статистика
+    path("api/dashboard/stats/", dashboard_stats, name="dashboard_stats"),
+    # Увольнения из внешней системы
+    path("api/dismissals/from-email/", create_from_email, name="dismissal_from_email"),
     # ЭЦП
     path("api/auth/cert/", CertificateLoginView.as_view(), name="cert_login"),
     # Инвентаризация

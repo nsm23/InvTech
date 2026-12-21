@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './hooks/useAuth'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
+import DismissalsPage from './pages/DismissalsPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 function Protected({ children }) {
@@ -20,6 +21,14 @@ export default function App() {
         element={
           <Protected>
             <DashboardPage />
+          </Protected>
+        }
+      />
+      <Route
+        path="/dismissals"
+        element={
+          <Protected>
+            <DismissalsPage />
           </Protected>
         }
       />

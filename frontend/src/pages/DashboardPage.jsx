@@ -6,6 +6,7 @@ import SearchPanel from '../components/search/SearchPanel';
 import DeviceHistory from '../components/device/DeviceHistory';
 import MassSearchResults from '../components/search/MassSearchResults';
 import LabelPrinterModal from '../components/labels/LabelPrinterModal';
+import DashboardStats from '../components/dashboard/DashboardStats';
 import '../styles/dashboard.css';
 
 const DashboardPage = () => {
@@ -134,7 +135,9 @@ const DashboardPage = () => {
             </div>
             <div className="col-12 col-md d-none d-md-block">
               <nav className="header-nav">
+                <a href="/dashboard" className="nav-link active">🏠 Главная</a>
                 <a href="/documents" className="nav-link">📄 Документы</a>
+                <a href="/dismissals" className="nav-link">👋 Увольнения</a>
                 <a href="/analytics" className="nav-link">📊 Аналитика</a>
                 <a href="/inventory" className="nav-link">🔫 Инвентаризация</a>
                 <button className="nav-link nav-link-button" onClick={() => setShowLabelPrinter(true)}>
@@ -169,7 +172,9 @@ const DashboardPage = () => {
           <div className="row d-md-none mt-2">
             <div className="col-12">
               <nav className="header-nav-mobile">
+                <a href="/dashboard" className="nav-link-mobile active">🏠 Главная</a>
                 <a href="/documents" className="nav-link-mobile">📄 Документы</a>
+                <a href="/dismissals" className="nav-link-mobile">👋 Увольнения</a>
                 <a href="/analytics" className="nav-link-mobile">📊 Аналитика</a>
                 <a href="/inventory" className="nav-link-mobile">🔫 Инвентаризация</a>
                 <button className="nav-link-mobile nav-link-mobile-button" onClick={() => setShowLabelPrinter(true)}>
@@ -180,6 +185,11 @@ const DashboardPage = () => {
           </div>
         </div>
       </header>
+
+      {/* Dashboard Statistics */}
+      <div className="container-fluid" style={{ padding: '1rem 2rem' }}>
+        <DashboardStats compact={true} />
+      </div>
 
       {/* Main Content */}
       <div className="dashboard-content container-fluid">

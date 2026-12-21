@@ -1,7 +1,9 @@
 from rest_framework import viewsets, status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from django.utils import timezone
+from datetime import timedelta
 from .models import Device, DeviceStatus
 from .serializers import (
     DeviceSerializer,
@@ -660,3 +662,100 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 {"error": f"Пользователь с табельным номером {tab_number} не найден"},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+
+# =============================================================================
+# Dashboard статистика
+# =============================================================================
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def dashboard_stats(request):
+    """
+    Статистика для dashboard.
+    
+    Возвращает:
+    - Сотрудники: активных, неактивных, неактивных с оборудованием
+    - Оборудование: всего, закреплённого, на складе, у неактивных
+    - Оборудование по типам
+    - Оборудование по локациям
+    - Оборудование по периодам (за месяц, за год)
+    """
+    from staffapp.models import Employee
+    from django.db.models import Count, Q
+    from datetime import timedelta
+    
+    # Сотрудники
+    employees_active = Employee.objects.filter(is_active=True).count()
+    employees_inactive = Employee.objects.filter(is_active=False).count()
+    employees_inactive_with_equipment = Employee.objects.filter(
+        is_active=False,
+        devices__isnull=False
+    ).distinct().count()
+    
+    # Оборудование
+    devices_total = Device.objects.count()
+    devices_assigned = Device.objects.filter(
+        assigned_to__isnull=False
+    ).count()
+    devices_at_inactive = Device.objects.filter(
+        assigned_to__is_active=False
+    ).count()
+    devices_in_stock = Device.objects.filter(
+        assigned_to__isnull=True,
+        status__in=['NEW', 'PVH', 'RESERVED']
+    ).count()
+    
+    # Оборудование по типам
+    devices_by_type = Device.objects.values('device_type').annotate(
+        count=Count('id')
+    ).order_by('-count')
+    
+    # Оборудование по локациям
+    devices_by_location = Device.objects.filter(
+        location__isnull=False
+    ).values(
+        'location__city',
+        'location__building'
+    ).annotate(
+        count=Count('id')
+    ).order_by('-count')[:10]  # Топ-10 локаций
+    
+    # Оборудование по периодам
+    now = timezone.now()
+    devices_this_month = Device.objects.filter(
+        created_at__gte=now - timedelta(days=30)
+    ).count()
+    devices_this_year = Device.objects.filter(
+        created_at__gte=now - timedelta(days=365)
+    ).count()
+    
+    # Топ МОЛов по количеству оборудования
+    top_mols = Device.objects.filter(
+        mol__isnull=False
+    ).values(
+        'mol__tab_number',
+        'mol__last_name',
+        'mol__first_name'
+    ).annotate(
+        count=Count('id')
+    ).order_by('-count')[:10]  # Топ-10 МОЛов
+    
+    return Response({
+        'employees': {
+            'active': employees_active,
+            'inactive': employees_inactive,
+            'inactive_with_equipment': employees_inactive_with_equipment,
+        },
+        'devices': {
+            'total': devices_total,
+            'assigned': devices_assigned,
+            'at_inactive_employees': devices_at_inactive,
+            'in_stock': devices_in_stock,
+            'this_month': devices_this_month,
+            'this_year': devices_this_year,
+        },
+        'devices_by_type': list(devices_by_type),
+        'devices_by_location': list(devices_by_location),
+        'top_mols': list(top_mols),
+    })
