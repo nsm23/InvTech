@@ -14,6 +14,21 @@ from certapp.utils import extract_serial_from_certificate
 logger = logging.getLogger("invtech.userapp")
 
 
+class Role(models.Model):
+    """Справочник ролей (для M2M связи)"""
+    
+    code = models.CharField("Код", max_length=20, unique=True)
+    name = models.CharField("Название", max_length=100)
+    
+    class Meta:
+        verbose_name = "Роль"
+        verbose_name_plural = "Роли"
+        ordering = ["name"]
+    
+    def __str__(self):
+        return self.name
+
+
 class User(AbstractUser):
     """Пользователь системы"""
 
@@ -23,6 +38,8 @@ class User(AbstractUser):
         USER = "USER", "Пользователь"
         OBSERVER = "OBSERVER", "Наблюдатель"
         INSPECTOR = "INSPECTOR", "Проверяющий"
+        AUDITOR = "AUDITOR", "Аудитор"
+        VERIFIER = "VERIFIER", "Проверяющий самоинвентаризацию"
 
     locations = models.ManyToManyField(
         Location, related_name="users", blank=True, verbose_name="Локация"
@@ -39,8 +56,15 @@ class User(AbstractUser):
     certificate_serial = models.CharField(
         "Серийный номер", max_length=300, unique=True, blank=True, null=True
     )
+    roles = models.ManyToManyField(
+        "userapp.Role",
+        blank=True,
+        related_name="users",
+        verbose_name="Роли",
+    )
+    # Устаревшее поле — будет удалено после миграции данных
     role = models.CharField(
-        "Роль",
+        "Роль (устарело)",
         max_length=20,
         choices=Role.choices,
         default=Role.USER,
@@ -134,41 +158,54 @@ class User(AbstractUser):
         return self.locations.first()
 
     # =========================================================================
-    # Helper-методы для ролей
+    # Helper-методы для ролей (M2M)
     # =========================================================================
+
+    def has_role(self, role_code: str) -> bool:
+        """Проверка наличия роли"""
+        return self.roles.filter(code=role_code).exists()
 
     @property
     def is_admin_role(self) -> bool:
         """Пользователь — администратор"""
-        return self.role == self.Role.ADMIN
+        return self.has_role("ADMIN")
 
     @property
     def is_mol_role(self) -> bool:
         """Пользователь — МОЛ"""
-        return self.role == self.Role.MOL
+        return self.has_role("MOL")
 
     @property
-    def is_observer_role(self) -> bool:
-        """Пользователь — наблюдатель (только просмотр)"""
-        return self.role == self.Role.OBSERVER
+    def is_auditor_role(self) -> bool:
+        """Пользователь — аудитор"""
+        return self.has_role("AUDITOR")
+
+    @property
+    def is_verifier_role(self) -> bool:
+        """Пользователь — проверяющий самоинвентаризацию"""
+        return self.has_role("VERIFIER")
 
     @property
     def is_inspector_role(self) -> bool:
         """Пользователь — проверяющий (инвентаризация)"""
-        return self.role == self.Role.INSPECTOR
+        return self.has_role("INSPECTOR")
 
     def can_manage_devices(self) -> bool:
         """Может управлять оборудованием (админ или МОЛ)"""
-        return self.role in (self.Role.ADMIN, self.Role.MOL)
+        return self.is_admin_role or self.is_mol_role
 
     def can_sign_documents(self) -> bool:
         """Может подписывать документы (админ или МОЛ)"""
-        return self.role in (self.Role.ADMIN, self.Role.MOL)
+        return self.is_admin_role or self.is_mol_role
 
     def can_view_all(self) -> bool:
-        """Может видеть все данные (админ, МОЛ, наблюдатель)"""
-        return self.role in (self.Role.ADMIN, self.Role.MOL, self.Role.OBSERVER)
+        """Может видеть все данные (админ, МОЛ, наблюдатель, аудитор)"""
+        return self.is_admin_role or self.is_mol_role or self.has_role("OBSERVER") or self.is_auditor_role
 
     def can_manage_inventory(self) -> bool:
-        """Может проводить инвентаризацию (админ, МОЛ, проверяющий)"""
-        return self.role in (self.Role.ADMIN, self.Role.MOL, self.Role.INSPECTOR)
+        """Может проводить инвентаризацию (админ, МОЛ, проверяющий, аудитор)"""
+        return self.is_admin_role or self.is_mol_role or self.is_inspector_role or self.is_auditor_role
+
+    def can_verify_self_audit(self) -> bool:
+        """Может проверять самоинвентаризацию (аудитор или проверяющий)"""
+        return self.is_auditor_role or self.is_verifier_role

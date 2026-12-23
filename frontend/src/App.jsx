@@ -4,6 +4,8 @@ import { useAuth } from './hooks/useAuth'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
 import DismissalsPage from './pages/DismissalsPage'
+import InventoryPage from './pages/InventoryPage'
+import WarehousePage from './pages/WarehousePage'
 import NotFoundPage from './pages/NotFoundPage'
 
 function Protected({ children }) {
@@ -29,6 +31,22 @@ export default function App() {
         element={
           <Protected>
             <DismissalsPage />
+          </Protected>
+        }
+      />
+      <Route
+        path="/inventory"
+        element={
+          <Protected>
+            <InventoryPage />
+          </Protected>
+        }
+      />
+      <Route
+        path="/warehouse"
+        element={
+          <Protected>
+            <WarehousePage />
           </Protected>
         }
       />

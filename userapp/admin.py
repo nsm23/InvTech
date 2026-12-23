@@ -2,9 +2,15 @@ import logging
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from certapp.utils import extract_serial_from_certificate
-from .models import User
+from .models import User, Role
 
 logger = logging.getLogger("invtech.userapp")
+
+
+@admin.register(Role)
+class RoleAdmin(admin.ModelAdmin):
+    list_display = ("code", "name")
+    search_fields = ("code", "name")
 
 
 @admin.register(User)
@@ -15,13 +21,13 @@ class CustomUserAdmin(UserAdmin):
         "email",
         "first_name",
         "last_name",
-        "role",
+        "get_roles_display",
         "is_active",
         "certificate_serial",
         "slug",
     )
 
-    list_filter = ("role", "is_active", "locations")
+    list_filter = ("roles", "is_active", "locations")
 
     search_fields = (
         "tab_number",
@@ -32,7 +38,7 @@ class CustomUserAdmin(UserAdmin):
         "certificate_serial",
     )
 
-    filter_horizontal = ("locations", "groups", "user_permissions")
+    filter_horizontal = ("locations", "groups", "user_permissions", "roles")
     readonly_fields = (
         "certificate_serial",
         "slug",
@@ -40,6 +46,11 @@ class CustomUserAdmin(UserAdmin):
         "last_login",
         "date_joined",
     )
+
+    def get_roles_display(self, obj):
+        """Отображение ролей"""
+        return ", ".join([r.name for r in obj.roles.all()]) or "—"
+    get_roles_display.short_description = "Роли"
 
     fieldsets = (
         (None, {"fields": ("username", "password")}),
@@ -58,7 +69,7 @@ class CustomUserAdmin(UserAdmin):
         ),
         (
             "Роль и локации",
-            {"fields": ("role", "locations", "is_active", "is_staff")},
+            {"fields": ("roles", "locations", "is_active", "is_staff")},
         ),
         (
             "ЭЦП (КриптоПро)",
@@ -95,7 +106,7 @@ class CustomUserAdmin(UserAdmin):
                     "last_name",
                     "email",
                     "tab_number",
-                    "role",
+                    "roles",
                     "locations",
                     "is_active",
                 ),

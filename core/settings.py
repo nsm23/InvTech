@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     "qrapp",
     "warehouseapp",
     "dismissals",
+    "logisticsapp",
 ]
 
 MIDDLEWARE = [
