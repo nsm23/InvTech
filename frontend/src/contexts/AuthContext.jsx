@@ -48,6 +48,14 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('invtech:unauthorized', onUnauthorized)
   }, [logout])
 
+  // При старте/обновлении страницы: если токен есть, а профиль не загружен —
+  // подтягиваем свежий профиль (роли и т.д.) с сервера.
+  useEffect(() => {
+    if (isAuthenticated && !user) {
+      getMe().then(setUser).catch(() => {})
+    }
+  }, [isAuthenticated, user])
+
   const value = useMemo(
     () => ({ isAuthenticated, user, login, loginByCertificateSerial, logout }),
     [isAuthenticated, user, login, loginByCertificateSerial, logout],

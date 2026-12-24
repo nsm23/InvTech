@@ -183,6 +183,44 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
 }
 
+# Celery settings (брокер сообщений Redis)
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+CELERY_BROKER_URL = REDIS_URL
+CELERY_RESULT_BACKEND = REDIS_URL
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+
+# Кэширование (Redis)
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "TIMEOUT": 300,  # 5 минут по умолчанию
+        "OPTIONS": {
+            "db": 1,  # Отдельная БД для кэша (не путать с Celery)
+        }
+    }
+}
+
+# Кэш для Dashboard статистики (10 минут)
+DASHBOARD_CACHE_TIMEOUT = 600
+
+# Кэш для справочников (1 час)
+REFERENCE_CACHE_TIMEOUT = 3600
+
+# =============================================================================
+# Самоинвентаризация
+# =============================================================================
+# Срок хранения фото самоинвентаризации (месяцы). Фото старше — удаляются Celery-задачей.
+SELF_AUDIT_PHOTO_RETENTION_MONTHS = 24
+# Срок действия ссылки самоинвентаризации (часы)
+SELF_AUDIT_LINK_TTL_HOURS = 24
+# Минимум/максимум фото на устройство
+SELF_AUDIT_MIN_PHOTOS = 2
+SELF_AUDIT_MAX_PHOTOS = 3
+
 # drf-spectacular настройки
 SPECTACULAR_SETTINGS = {
     "TITLE": "Система учёта оборудования invTech",
@@ -224,21 +262,22 @@ EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
 
-# Celery settings (брокер сообщений Redis)
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-CELERY_BROKER_URL = REDIS_URL
-CELERY_RESULT_BACKEND = REDIS_URL
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_SERIALIZER = "json"
-CELERY_RESULT_SERIALIZER = "json"
-CELERY_TIMEZONE = TIME_ZONE
-
 # Периодические задачи (Celery Beat)
 CELERY_BEAT_SCHEDULE = {
     # Ежедневно в 9:00 проверяем сроки паролей
     "check-password-expiry-daily": {
         "task": "taskapp.tasks.check_password_expiry",
         "schedule": crontab(hour=9, minute=0),
+    },
+    # Ежедневно в 00:05 автозавершаем просроченные кампании инвентаризации
+    "check-campaign-deadlines-daily": {
+        "task": "taskapp.tasks.check_campaign_deadlines",
+        "schedule": crontab(hour=0, minute=5),
+    },
+    # Ежедневно в 00:15 удаляем фото самоинвентаризации старше срока хранения
+    "cleanup-self-audit-photos-daily": {
+        "task": "taskapp.tasks.cleanup_self_audit_photos",
+        "schedule": crontab(hour=0, minute=15),
     },
 }
 

@@ -21,7 +21,7 @@ const WarehousePage = () => {
                 <a href="/dashboard" className="nav-link">🏠 Главная</a>
                 <a href="/documents" className="nav-link">📄 Документы</a>
                 <a href="/dismissals" className="nav-link">👋 Увольнения</a>
-                <a href="/inventory" className="nav-link">🔫 Инвентаризация</a>
+                <a href="/inventory" className="nav-link">📋 Инвентаризация</a>
                 <a href="/warehouse" className="nav-link active">📦 Склад</a>
                 <a href="/analytics" className="nav-link">📊 Аналитика</a>
               </nav>

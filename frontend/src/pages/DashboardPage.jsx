@@ -138,7 +138,7 @@ const DashboardPage = () => {
                 <a href="/dashboard" className="nav-link active">🏠 Главная</a>
                 <a href="/documents" className="nav-link">📄 Документы</a>
                 <a href="/dismissals" className="nav-link">👋 Увольнения</a>
-                <a href="/inventory" className="nav-link">🔫 Инвентаризация</a>
+                <a href="/inventory" className="nav-link">📋 Инвентаризация</a>
                 <a href="/warehouse" className="nav-link">📦 Склад</a>
                 <a href="/analytics" className="nav-link">📊 Аналитика</a>
                 <button className="nav-link nav-link-button" onClick={() => setShowLabelPrinter(true)}>
@@ -176,7 +176,7 @@ const DashboardPage = () => {
                 <a href="/dashboard" className="nav-link-mobile active">🏠 Главная</a>
                 <a href="/documents" className="nav-link-mobile">📄 Документы</a>
                 <a href="/dismissals" className="nav-link-mobile">👋 Увольнения</a>
-                <a href="/inventory" className="nav-link-mobile">🔫 Инвентаризация</a>
+                <a href="/inventory" className="nav-link-mobile">📋 Инвентаризация</a>
                 <a href="/warehouse" className="nav-link-mobile">📦 Склад</a>
                 <a href="/analytics" className="nav-link-mobile">📊 Аналитика</a>
                 <button className="nav-link-mobile nav-link-mobile-button" onClick={() => setShowLabelPrinter(true)}>

@@ -21,10 +21,31 @@ class UserViewSet(viewsets.GenericViewSet):
     queryset = User.objects.all()
 
     def get_permissions(self):
-        if self.action == "me":
+        if self.action in ("me", "lookup"):
             return [permissions.IsAuthenticated()]
         # Всё остальное (чужой профиль по табельному номеру) — только админ
         return [permissions.IsAdminUser()]
+
+    @action(detail=False, methods=["get"])
+    def lookup(self, request):
+        """
+        Лёгкий поиск пользователя по табельному номеру (для выбора в комиссиях).
+        GET /api/users/lookup/?tab_number=00000123
+        Возвращает только: id, full_name, tab_number, position, department.
+        """
+        tab_number = request.query_params.get("tab_number", "").strip()
+        if not tab_number:
+            return Response({"error": "Укажите табельный номер"}, status=400)
+        user = User.objects.filter(tab_number=tab_number, is_active=True).first()
+        if not user:
+            return Response({"error": f"Сотрудник с табельным {tab_number} не найден"}, status=404)
+        return Response({
+            "id": user.id,
+            "full_name": user.get_full_name() or user.username,
+            "tab_number": user.tab_number,
+            "position": user.position,
+            "department": user.department,
+        })
 
     @action(detail=False, methods=["get", "patch"])
     def me(self, request):

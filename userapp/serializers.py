@@ -12,6 +12,7 @@ class LocationSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
     locations = LocationSerializer(many=True, read_only=True)
     locations_ids = serializers.PrimaryKeyRelatedField(
         source="locations",
@@ -24,9 +25,21 @@ class UserSerializer(serializers.ModelSerializer):
     def get_full_name(self, obj):
         return obj.get_full_name()
 
+    def get_roles(self, obj):
+        """Список кодов ролей (M2M) + старое поле role для совместимости"""
+        codes = list(obj.roles.values_list('code', flat=True))
+        # Fallback: если M2M пустое — используем старое поле
+        if not codes and obj.role:
+            codes = [obj.role]
+        # is_staff/superuser = ADMIN
+        if (obj.is_staff or obj.is_superuser) and 'ADMIN' not in codes:
+            codes.append('ADMIN')
+        return codes
+
     class Meta:
         model = User
         fields = [
+            "id",
             "username",
             "email",
             "first_name",
@@ -37,6 +50,7 @@ class UserSerializer(serializers.ModelSerializer):
             "position",
             "department",
             "role",
+            "roles",
             "locations",
             "locations_ids",
             "is_active",

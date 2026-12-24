@@ -71,3 +71,52 @@ def check_password_expiry():
                 sent += 1
 
     return f"Проверено паролей, отправлено уведомлений: {sent}"
+
+
+@shared_task
+def check_campaign_deadlines():
+    """
+    Ежедневно: автозавершение кампаний инвентаризации у которых
+    прошла дата окончания. Комиссии деактивируются, смены закрываются.
+    """
+    from inventoryapp.models import InventoryCampaign
+
+    today = timezone.now().date()
+    expired = InventoryCampaign.objects.filter(
+        status=InventoryCampaign.Status.ACTIVE,
+        end_date__lt=today,
+    )
+
+    closed = 0
+    for campaign in expired:
+        campaign.finish(campaign.created_by)
+        closed += 1
+
+    return f"Автозавершено кампаний инвентаризации: {closed}"
+
+
+@shared_task
+def cleanup_self_audit_photos():
+    """
+    Ежедневно: удаление фото самоинвентаризации старше срока хранения
+    (SELF_AUDIT_PHOTO_RETENTION_MONTHS, по умолчанию 24 мес).
+    Удаляются файлы с диска и записи SelfAuditPhoto.
+    """
+    from django.conf import settings
+    from inventoryapp.models import SelfAuditPhoto
+
+    months = getattr(settings, "SELF_AUDIT_PHOTO_RETENTION_MONTHS", 24)
+    cutoff = timezone.now() - timedelta(days=months * 30)
+
+    old_photos = SelfAuditPhoto.objects.filter(uploaded_at__lt=cutoff)
+    deleted = 0
+    for photo in old_photos:
+        try:
+            if photo.photo:
+                photo.photo.delete(save=False)  # удаляем файл с диска
+            photo.delete()
+            deleted += 1
+        except Exception:
+            continue
+
+    return f"Удалено фото самоинвентаризации старше {months} мес: {deleted}"

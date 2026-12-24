@@ -627,11 +627,11 @@
   box-shadow: 0 4px 8px rgba(227, 24, 55, 0.1);
 }
 
-/* Dashboard Stats */
-.dashboard-stats {
+/* Dashboard Stats - Compact Horizontal Layout */
+.dashboard-stats-compact {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1.5rem;
 }
 
 .dashboard-stats-loading {
@@ -658,7 +658,8 @@
   padding-bottom: 0.5rem;
 }
 
-.stats-grid {
+/* Horizontal grid - карточки в ряд */
+.stats-grid-horizontal {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 1rem;

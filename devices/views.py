@@ -665,97 +665,115 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
 
 # =============================================================================
-# Dashboard статистика
+# Dashboard статистика (с кэшированием)
 # =============================================================================
+
+from django.core.cache import cache
+from django.conf import settings
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def dashboard_stats(request):
     """
-    Статистика для dashboard.
+    Статистика для dashboard (с кэшированием на 10 минут).
     
-    Возвращает:
-    - Сотрудники: активных, неактивных, неактивных с оборудованием
-    - Оборудование: всего, закреплённого, на складе, у неактивных
-    - Оборудование по типам
-    - Оборудование по локациям
-    - Оборудование по периодам (за месяц, за год)
+    Показывает:
+    - Оборудование (всего, закреплённого, на складе, у неактивных)
+    - Документы (всего, на подписании, подписанные, просроченные)
+    - По типам оборудования
+    - По локациям (Топ-10)
     """
-    from staffapp.models import Employee
-    from django.db.models import Count, Q
-    from datetime import timedelta
+    cache_key = 'dashboard_stats'
+    stats = cache.get(cache_key)
     
-    # Сотрудники
-    employees_active = Employee.objects.filter(is_active=True).count()
-    employees_inactive = Employee.objects.filter(is_active=False).count()
-    employees_inactive_with_equipment = Employee.objects.filter(
-        is_active=False,
-        devices__isnull=False
-    ).distinct().count()
+    if stats is None:
+        from django.db.models import Count, Q
+        from datetime import timedelta
+        from docapp.models import Document, DocumentStatus
+        
+        # Оборудование
+        devices_total = Device.objects.count()
+        devices_assigned = Device.objects.filter(
+            assigned_to__isnull=False
+        ).count()
+        devices_at_inactive = Device.objects.filter(
+            assigned_to__is_active=False
+        ).count()
+        devices_in_stock = Device.objects.filter(
+            assigned_to__isnull=True,
+            status__in=['NEW', 'PVH', 'RESERVED']
+        ).count()
+        
+        # Документы
+        docs_total = Document.objects.count()
+        docs_pending = Document.objects.filter(
+            status__in=[DocumentStatus.DRAFT, DocumentStatus.PENDING_USER, DocumentStatus.PENDING_MOL]
+        ).count()
+        docs_completed = Document.objects.filter(
+            status=DocumentStatus.COMPLETED
+        ).count()
+        docs_overdue = Document.objects.filter(
+            status__in=[DocumentStatus.PENDING_USER, DocumentStatus.PENDING_MOL],
+            updated_at__lt=timezone.now() - timedelta(days=7)
+        ).count()
+        
+        # Оборудование по типам
+        devices_by_type = list(Device.objects.values('device_type').annotate(
+            count=Count('id')
+        ).order_by('-count'))
+        
+        # Оборудование по локациям (Топ-10)
+        devices_by_location = list(Device.objects.filter(
+            location__isnull=False
+        ).values(
+            'location__region',
+            'location__city',
+            'location__building'
+        ).annotate(
+            count=Count('id')
+        ).order_by('-count')[:10])
+        
+        # Оборудование по периодам
+        now = timezone.now()
+        devices_this_month = Device.objects.filter(
+            created_at__gte=now - timedelta(days=30)
+        ).count()
+        devices_this_year = Device.objects.filter(
+            created_at__gte=now - timedelta(days=365)
+        ).count()
+        
+        # Топ МОЛов
+        top_mols = list(Device.objects.filter(
+            mol__isnull=False
+        ).values(
+            'mol__tab_number',
+            'mol__last_name',
+            'mol__first_name'
+        ).annotate(
+            count=Count('id')
+        ).order_by('-count')[:10])
+        
+        stats = {
+            'devices': {
+                'total': devices_total,
+                'assigned': devices_assigned,
+                'at_inactive_employees': devices_at_inactive,
+                'in_stock': devices_in_stock,
+                'this_month': devices_this_month,
+                'this_year': devices_this_year,
+            },
+            'documents': {
+                'total': docs_total,
+                'pending': docs_pending,
+                'completed': docs_completed,
+                'overdue': docs_overdue,
+            },
+            'devices_by_type': devices_by_type,
+            'devices_by_location': devices_by_location,
+            'top_mols': top_mols,
+        }
+        
+        # Сохраняем в кэш на 10 минут
+        cache.set(cache_key, stats, timeout=settings.DASHBOARD_CACHE_TIMEOUT)
     
-    # Оборудование
-    devices_total = Device.objects.count()
-    devices_assigned = Device.objects.filter(
-        assigned_to__isnull=False
-    ).count()
-    devices_at_inactive = Device.objects.filter(
-        assigned_to__is_active=False
-    ).count()
-    devices_in_stock = Device.objects.filter(
-        assigned_to__isnull=True,
-        status__in=['NEW', 'PVH', 'RESERVED']
-    ).count()
-    
-    # Оборудование по типам
-    devices_by_type = Device.objects.values('device_type').annotate(
-        count=Count('id')
-    ).order_by('-count')
-    
-    # Оборудование по локациям
-    devices_by_location = Device.objects.filter(
-        location__isnull=False
-    ).values(
-        'location__city',
-        'location__building'
-    ).annotate(
-        count=Count('id')
-    ).order_by('-count')[:10]  # Топ-10 локаций
-    
-    # Оборудование по периодам
-    now = timezone.now()
-    devices_this_month = Device.objects.filter(
-        created_at__gte=now - timedelta(days=30)
-    ).count()
-    devices_this_year = Device.objects.filter(
-        created_at__gte=now - timedelta(days=365)
-    ).count()
-    
-    # Топ МОЛов по количеству оборудования
-    top_mols = Device.objects.filter(
-        mol__isnull=False
-    ).values(
-        'mol__tab_number',
-        'mol__last_name',
-        'mol__first_name'
-    ).annotate(
-        count=Count('id')
-    ).order_by('-count')[:10]  # Топ-10 МОЛов
-    
-    return Response({
-        'employees': {
-            'active': employees_active,
-            'inactive': employees_inactive,
-            'inactive_with_equipment': employees_inactive_with_equipment,
-        },
-        'devices': {
-            'total': devices_total,
-            'assigned': devices_assigned,
-            'at_inactive_employees': devices_at_inactive,
-            'in_stock': devices_in_stock,
-            'this_month': devices_this_month,
-            'this_year': devices_this_year,
-        },
-        'devices_by_type': list(devices_by_type),
-        'devices_by_location': list(devices_by_location),
-        'top_mols': list(top_mols),
-    })
+    return Response(stats)

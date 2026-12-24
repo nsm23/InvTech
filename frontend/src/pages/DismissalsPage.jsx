@@ -80,7 +80,7 @@ const DismissalsPage = () => {
                 <a href="/documents" className="nav-link">📄 Документы</a>
                 <a href="/dismissals" className="nav-link active">👋 Увольнения</a>
                 <a href="/analytics" className="nav-link">📊 Аналитика</a>
-                <a href="/inventory" className="nav-link">🔫 Инвентаризация</a>
+                <a href="/inventory" className="nav-link">📋 Инвентаризация</a>
                 <button className="nav-link nav-link-button" onClick={() => window.location.href='/dashboard'}>
                   🏷️ Печать наклеек
                 </button>
@@ -113,7 +113,7 @@ const DismissalsPage = () => {
                 <a href="/documents" className="nav-link-mobile">📄 Документы</a>
                 <a href="/dismissals" className="nav-link-mobile active">👋 Увольнения</a>
                 <a href="/analytics" className="nav-link-mobile">📊 Аналитика</a>
-                <a href="/inventory" className="nav-link-mobile">🔫 Инвентаризация</a>
+                <a href="/inventory" className="nav-link-mobile">📋 Инвентаризация</a>
                 <button className="nav-link-mobile nav-link-mobile-button" onClick={() => window.location.href='/dashboard'}>
                   🏷️ Печать наклеек
                 </button>

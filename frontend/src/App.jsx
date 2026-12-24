@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage'
 import DismissalsPage from './pages/DismissalsPage'
 import InventoryPage from './pages/InventoryPage'
 import WarehousePage from './pages/WarehousePage'
+import SelfAuditPage from './pages/SelfAuditPage'
 import NotFoundPage from './pages/NotFoundPage'
 
 function Protected({ children }) {
@@ -50,6 +51,9 @@ export default function App() {
           </Protected>
         }
       />
+      {/* Самоинвентаризация — публичная, без авторизации */}
+      <Route path="/self-audit" element={<SelfAuditPage />} />
+      <Route path="/self-audit/:token" element={<SelfAuditPage />} />
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
   )

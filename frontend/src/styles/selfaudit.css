@@ -1,0 +1,134 @@
+/* Самоинвентаризация — публичная страница */
+.selfaudit-page {
+  min-height: 100vh;
+  background: var(--vtb-gray-bg, #f5f7fa);
+  padding: 2rem 1rem;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.selfaudit-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 4rem;
+}
+
+.selfaudit-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 2rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  text-align: center;
+}
+
+.selfaudit-card h1 {
+  color: var(--vtb-blue, #0033A0);
+  margin-bottom: 1rem;
+}
+
+.selfaudit-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.selfaudit-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.selfaudit-header h1 {
+  color: var(--vtb-blue, #0033A0);
+}
+
+.selfaudit-devices {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.selfaudit-device {
+  background: #fff;
+  border-radius: 12px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  border-left: 4px solid var(--vtb-blue, #0033A0);
+}
+
+.selfaudit-device.done {
+  border-left-color: #28a745;
+  opacity: 0.85;
+}
+
+.selfaudit-device-info h3 {
+  margin: 0 0 0.5rem;
+  color: var(--vtb-blue, #0033A0);
+}
+
+.selfaudit-device-info .code {
+  font-family: 'Courier New', monospace;
+  font-weight: 600;
+  color: #333;
+  margin: 0.25rem 0;
+}
+
+.selfaudit-device-info .type {
+  color: #666;
+  font-size: 0.9rem;
+  margin: 0.25rem 0;
+}
+
+.selfaudit-status {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.4rem 1rem;
+  background: #fff3cd;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.selfaudit-photo-zone {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.photo-upload-label {
+  display: inline-block;
+  padding: 0.75rem 1.5rem;
+  background: var(--vtb-blue, #0033A0);
+  color: #fff;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  text-align: center;
+}
+
+.photo-upload-label:hover {
+  background: var(--vtb-light-blue, #0070C0);
+}
+
+.photo-previews {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.photo-previews img {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid #e0e0e0;
+}
+
+.photo-count {
+  font-size: 0.9rem;
+  color: #666;
+}
