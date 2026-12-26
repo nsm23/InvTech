@@ -90,6 +90,8 @@ def check_campaign_deadlines():
     closed = 0
     for campaign in expired:
         campaign.finish(campaign.created_by)
+        from inventoryapp.services import build_reconciliation
+        build_reconciliation(campaign)
         closed += 1
 
     return f"Автозавершено кампаний инвентаризации: {closed}"
@@ -120,3 +122,22 @@ def cleanup_self_audit_photos():
             continue
 
     return f"Удалено фото самоинвентаризации старше {months} мес: {deleted}"
+
+
+@shared_task
+def parse_ledger_task(ledger_id):
+    """Фоновый парсинг большой ведомости инвентаризации (140-150к строк)."""
+    from inventoryapp.services import parse_ledger
+    return parse_ledger(ledger_id)
+
+
+@shared_task
+def generate_reconciliation_task(campaign_id):
+    """После завершения кампании: сличительная ведомость по ненайденному оборудованию."""
+    from inventoryapp.models import InventoryCampaign
+    from inventoryapp.services import build_reconciliation
+    campaign = InventoryCampaign.objects.filter(pk=campaign_id).first()
+    if not campaign:
+        return 'campaign not found'
+    rows = build_reconciliation(campaign)
+    return f'reconciliation rows: {rows}'

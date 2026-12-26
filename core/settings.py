@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "warehouseapp",
     "dismissals",
     "logisticsapp",
+    "analyticsapp",
 ]
 
 MIDDLEWARE = [
@@ -221,6 +222,20 @@ SELF_AUDIT_LINK_TTL_HOURS = 24
 # Минимум/максимум фото на устройство
 SELF_AUDIT_MIN_PHOTOS = 2
 SELF_AUDIT_MAX_PHOTOS = 3
+# Максимальный размер одного фото (МБ)
+SELF_AUDIT_MAX_PHOTO_MB = 5
+
+# =============================================================================
+# Умный аналитик — пороги инсайтов
+# =============================================================================
+# Предупреждать об окончании срока эксплуатации за N дней
+ANALYTICS_LIFE_WARNING_DAYS = 365
+# Ремонт считается долгим, если длится больше N дней
+ANALYTICS_LONG_REPAIR_DAYS = 90
+# Документ на подписании считается просроченным через N дней
+ANALYTICS_DOC_OVERDUE_DAYS = 7
+# Самоинвентаризация ждёт проверки больше N дней — напоминание комиссии
+ANALYTICS_SELF_AUDIT_STALE_DAYS = 3
 
 # drf-spectacular настройки
 SPECTACULAR_SETTINGS = {

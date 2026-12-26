@@ -43,7 +43,7 @@ def index(request):
             else:
                 file_obj = request.FILES.get("file")
                 if file_obj:
-                    context["import_report"] = import_devices_from_excel(file_obj)
+                    context["import_report"] = import_devices_from_excel(file_obj, request.user)
 
     return render(request, "inventory/index.html", context)
 

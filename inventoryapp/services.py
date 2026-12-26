@@ -1,7 +1,9 @@
 """Ядро логики инвентаризации: скан, результаты, экспорт, импорт из Excel."""
 import io
+from datetime import date, datetime
 
-from django.db.models import Subquery, Q
+from django.db.models import Subquery, Q, Exists, OuterRef, Count, F
+from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 
@@ -248,6 +250,11 @@ HEADER_TO_FIELD = {
     "фио": "mol",
     "локация": "location",
     "местонахождение": "location",
+    "датапокупки": "purchase_date",
+    "датаввода": "purchase_date",
+    "датавводавэксплуатацию": "purchase_date",
+    "срокслужбы": "useful_life_years",
+    "срокслужбылет": "useful_life_years",
 }
 
 
@@ -279,7 +286,7 @@ def _find_location(value):
     return Location.objects.filter(building__iexact=str(value).strip()).first()
 
 
-def import_devices_from_excel(uploaded_stream):
+def import_devices_from_excel(uploaded_stream, user=None):
     """
     Импорт устройств из Excel по полям Device (маппинг по шапке).
     Возвращает отчёт: {created, updated, skipped, errors: [str]}.
@@ -327,6 +334,25 @@ def import_devices_from_excel(uploaded_stream):
         if vals.get("notes"):
             data["notes"] = str(vals["notes"]).strip()
 
+        pd = vals.get("purchase_date")
+        if pd:
+            if isinstance(pd, datetime):
+                data["purchase_date"] = pd.date()
+            elif isinstance(pd, date):
+                data["purchase_date"] = pd
+            else:
+                try:
+                    data["purchase_date"] = datetime.strptime(str(pd).strip(), "%d.%m.%Y").date()
+                except ValueError:
+                    report["errors"].append(f"Строка {row_idx}: не разобрана дата покупки «{pd}»")
+                    continue
+        if vals.get("useful_life_years"):
+            try:
+                data["useful_life_years"] = int(str(vals["useful_life_years"]).strip())
+            except (TypeError, ValueError):
+                report["errors"].append(f"Строка {row_idx}: не разобран срок службы «{vals['useful_life_years']}»")
+                continue
+
         dtype = _match_choice(vals.get("device_type"), DeviceType.choices)
         if dtype:
             data["device_type"] = dtype
@@ -357,6 +383,8 @@ def import_devices_from_excel(uploaded_stream):
             else:
                 data.setdefault("name", "Без наименования")
                 data.setdefault("device_type", DeviceType.OTHER)
+                if user:
+                    data.setdefault("created_by", user)
                 Device.objects.create(**data)
                 report["created"] += 1
         except Exception as exc:  # noqa: BLE001 — ошибка валидации строки
@@ -435,44 +463,424 @@ def build_ledger_template():
     return buf.getvalue()
 
 
-def parse_ledger_file(ledger):
+def parse_ledger(ledger_id):
     """
-    Парсит Excel ведомости (6 колонок) в AuditLedgerItem.
-    Связывает позиции с Device (серийник/инвентарный) и Employee (табельный).
-    Возвращает отчёт: {items, matched, not_matched}.
+    Фоновый парсинг ведомости (Celery): потоковое чтение Excel,
+    bulk-вставка пачками по 5000, сверка с базой через словари (2 запроса, не 150к).
     """
     from staffapp.models import Employee
-    from .models import AuditLedgerItem
+    from .models import AuditLedger, AuditLedgerItem
 
-    wb = load_workbook(ledger.file, data_only=True)
-    ws = wb.active
-    created, matched = 0, 0
-    for row in ws.iter_rows(min_row=2, max_col=6, values_only=True):
-        vals = [str(v).strip() if v is not None else '' for v in row]
-        vals += [''] * (6 - len(vals))
-        name, serial, inventory, mol, employee_name, tab = vals[:6]
-        if not serial and not inventory and not name:
-            continue
+    ledger = AuditLedger.objects.filter(pk=ledger_id).first()
+    if not ledger:
+        return 'ledger not found'
+    ledger.status = AuditLedger.Status.PARSING
+    ledger.error = ''
+    ledger.save(update_fields=['status', 'error'])
 
-        device = None
-        if serial:
-            device = Device.objects.filter(serial_number__iexact=serial).first()
-        if not device and inventory:
-            device = Device.objects.filter(inventory_number__iexact=inventory).first()
-        employee = Employee.objects.filter(tab_number=tab).first() if tab else None
+    try:
+        wb = load_workbook(ledger.file, read_only=True, data_only=True)
+        ws = wb.active
+        rows = ws.iter_rows(values_only=True)
+        header = next(rows, None)
+        if header is None:
+            raise ValueError('Файл пуст')
 
-        AuditLedgerItem.objects.create(
-            ledger=ledger,
-            device_name=name,
-            serial_number=serial,
-            inventory_number=inventory,
-            mol_name=mol,
-            employee_name=employee_name,
-            employee_tab=tab,
-            device=device,
-            employee=employee,
+        cols = {}
+        for idx, cell in enumerate(header):
+            h = _norm_header(cell)
+            if h in ('серийныйномер', 'серийный'):
+                cols['serial'] = idx
+            elif h in ('инвентарныйномер', 'инвентарный'):
+                cols['inventory'] = idx
+            elif h in ('наименование', 'название'):
+                cols['name'] = idx
+            elif h == 'мол':
+                cols['mol'] = idx
+            elif h == 'пользователь':
+                cols['user'] = idx
+            elif h in ('табномер', 'табельныйномер', 'табельный'):
+                cols['tab'] = idx
+        if 'serial' not in cols and 'inventory' not in cols:
+            raise ValueError('Не найдены колонки «Серийный номер» / «Инвентарный номер»')
+
+        def val(row, key):
+            i = cols.get(key)
+            return row[i] if i is not None and i < len(row) else None
+
+        def s(v):
+            return str(v).strip() if v is not None else ''
+
+        dev_by_serial = {}
+        dev_by_inv = {}
+        for pk, serial, inv in Device.objects.values_list('id', 'serial_number', 'inventory_number'):
+            if serial:
+                dev_by_serial[serial.lower()] = pk
+            if inv:
+                dev_by_inv[inv.lower()] = pk
+        emp_by_tab = {t: pk for t, pk in Employee.objects.values_list('tab_number', 'id') if t}
+
+        batch = []
+        created = matched = 0
+        for row in rows:
+            serial = s(val(row, 'serial'))
+            inventory = s(val(row, 'inventory'))
+            name = s(val(row, 'name'))
+            if not serial and not inventory and not name:
+                continue
+            device_id = dev_by_serial.get(serial.lower()) or dev_by_inv.get(inventory.lower())
+            tab = s(val(row, 'tab'))
+            batch.append(AuditLedgerItem(
+                ledger=ledger,
+                device_name=name,
+                serial_number=serial,
+                inventory_number=inventory,
+                mol_name=s(val(row, 'mol')),
+                employee_name=s(val(row, 'user')),
+                employee_tab=tab,
+                device_id=device_id,
+                employee_id=emp_by_tab.get(tab),
+            ))
+            created += 1
+            if device_id:
+                matched += 1
+            if len(batch) >= 5000:
+                AuditLedgerItem.objects.bulk_create(batch, batch_size=5000)
+                batch = []
+        if batch:
+            AuditLedgerItem.objects.bulk_create(batch, batch_size=5000)
+        wb.close()
+
+        ledger.status = AuditLedger.Status.READY
+        ledger.items_count = created
+        ledger.matched_count = matched
+        ledger.save(update_fields=['status', 'items_count', 'matched_count'])
+        return f'parsed {created} items, matched {matched}'
+    except Exception as exc:  # noqa: BLE001 — статус ERROR увидит пользователь в UI
+        ledger.status = AuditLedger.Status.ERROR
+        ledger.error = str(exc)[:500]
+        ledger.save(update_fields=['status', 'error'])
+        return f'error: {exc}'
+
+
+def build_reconciliation(campaign):
+    """
+    Сличительная ведомость по итогам кампании:
+    недостача (есть в ведомости, но не отсканировано) + излишки (сканы вне ведомости).
+    """
+    import io
+    from openpyxl import Workbook
+    from django.core.files.base import ContentFile
+    from .models import AuditLedger, AuditLedgerItem, AuditResult
+
+    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet('Сличительная ведомость')
+    ws.append(['№', 'Тип', 'Наименование', 'Серийный номер', 'Инвентарный номер',
+               'МОЛ', 'Пользователь', 'Табельный', 'Локация', 'Кто сканировал', 'Время скана'])
+    n = 0
+    if ledger:
+        scan_exists = AuditResult.objects.filter(
+            serial_number=OuterRef('serial_number'),
+            shift__commission__campaign=campaign,
+        ).exclude(status=AuditResult.Status.DELETED)
+        missing = ledger.items.filter(~Exists(scan_exists)).select_related('device', 'employee')
+        for item in missing:
+            n += 1
+            ws.append([
+                n, 'Недостача', item.device_name, item.serial_number, item.inventory_number,
+                item.mol_name, item.employee_name, item.employee_tab,
+                item.device.location.full_address if item.device and item.device.location else '',
+                '', '',
+            ])
+        item_exists = AuditLedgerItem.objects.filter(
+            ledger=ledger, serial_number=OuterRef('serial_number')
         )
-        created += 1
-        if device:
-            matched += 1
-    return {'items': created, 'matched': matched, 'not_matched': created - matched}
+        extra = AuditResult.objects.filter(
+            shift__commission__campaign=campaign,
+        ).exclude(status=AuditResult.Status.DELETED).exclude(
+            Exists(item_exists)
+        ).select_related('device', 'scanned_by')
+        for r in extra:
+            n += 1
+            ws.append([
+                n, 'Излишек', r.device.name if r.device else (r.declared_name or ''),
+                r.serial_number, r.inventory_number, '',
+                r.scanned_by.get_full_name() if r.scanned_by else '', '',
+                r.device.location.full_address if r.device and r.device.location else '',
+                r.scanned_by.get_full_name() if r.scanned_by else '',
+                r.scanned_at.strftime('%d.%m.%Y %H:%M'),
+            ])
+    buf = io.BytesIO()
+    wb.save(buf)
+    campaign.reconciliation_file.save(
+        f'reconciliation_{campaign.id}.xlsx', ContentFile(buf.getvalue()), save=True,
+    )
+    return n
+
+
+# ============================ АНАЛИТИКА ИНВЕНТАРИЗАЦИИ ============================
+
+def inventory_stats(campaign_id, department=None):
+    """
+    Сводная аналитика кампании: общая, по дням/локациям/комиссиям/МОЛ/типам,
+    по управлениям/департаментам/отделам/пользователям (не предъявлено).
+    Агрегаты на стороне БД, кэш 10 минут.
+    """
+    from django.core.cache import cache
+    from .models import InventoryCampaign, AuditLedger, AuditLedgerItem, AuditResult
+
+    cache_key = f'inventory_stats_{campaign_id}_{department or ""}'
+    cached = cache.get(cache_key)
+    if cached:
+        return cached
+
+    campaign = InventoryCampaign.objects.filter(pk=campaign_id).first()
+    if not campaign:
+        return None
+    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+
+    scan_qs = AuditResult.objects.filter(
+        shift__commission__campaign=campaign
+    ).exclude(status=AuditResult.Status.DELETED)
+    in_ledger = Exists(AuditLedgerItem.objects.filter(
+        ledger=ledger, serial_number=OuterRef('serial_number')
+    )) if ledger else None
+    presented = Exists(AuditResult.objects.filter(
+        serial_number=OuterRef('serial_number'),
+        shift__commission__campaign=campaign,
+    ).exclude(status=AuditResult.Status.DELETED))
+    items = AuditLedgerItem.objects.filter(ledger=ledger).annotate(presented=presented) if ledger else AuditLedgerItem.objects.none()
+    if department:
+        items = items.filter(device__assigned_to__department__name=department)
+
+    today = timezone.now().date()
+    overall = {
+        'ledger_total': ledger.items_count if ledger else 0,
+        'ledger_matched': ledger.matched_count if ledger else 0,
+        'scanned_total': scan_qs.count(),
+        'scanned_today': scan_qs.filter(scanned_at__date=today).count(),
+        'found_db': scan_qs.filter(device__isnull=False).count(),
+        'in_ledger': scan_qs.filter(in_ledger).count() if ledger else 0,
+        'missing': items.filter(presented=False).count(),
+        'extra': scan_qs.exclude(in_ledger).count() if ledger else scan_qs.count(),
+    }
+
+    by_day = [
+        {'date': r['scanned_at__date'].isoformat(), 'scanned': r['scanned'], 'found': r['found']}
+        for r in scan_qs.values('scanned_at__date').annotate(
+            scanned=Count('id'), found=Count('id', filter=Q(device__isnull=False))
+        ).order_by('scanned_at__date')
+    ]
+
+    loc_rows = list(scan_qs.values('location__id').annotate(
+        scanned=Count('id'), found=Count('id', filter=Q(device__isnull=False))
+    ).order_by('-scanned'))
+    loc_names = {l.id: l.full_address for l in Location.objects.filter(
+        id__in=[r['location__id'] for r in loc_rows if r['location__id']]
+    )}
+    by_location = [
+        {'location': loc_names.get(r['location__id'], 'Не указана'), 'scanned': r['scanned'], 'found': r['found']}
+        for r in loc_rows
+    ]
+
+    comm_agg = {'scanned': Count('id'), 'found': Count('id', filter=Q(device__isnull=False))}
+    if ledger:
+        comm_agg['in_ledger'] = Count('id', filter=Q(in_ledger))
+    by_commission = [
+        {'commission': r['shift__commission__name'], 'scanned': r['scanned'],
+         'found': r['found'], 'in_ledger': r.get('in_ledger', 0)}
+        for r in scan_qs.values('shift__commission__name').annotate(**comm_agg).order_by('-scanned')
+    ]
+
+    def ledger_breakup(qs, group_fields, name_fn):
+        rows = qs.values(*group_fields).annotate(
+            total=Count('id'), presented=Count('id', filter=Q(presented=True))
+        ).order_by('-total')
+        return [name_fn(r) for r in rows]
+
+    def with_missing(r, name):
+        return {'name': name, 'total': r['total'], 'presented': r['presented'],
+                'missing': r['total'] - r['presented']}
+
+    by_mol = ledger_breakup(
+        items,
+        ('device__mol__last_name', 'device__mol__first_name', 'device__mol__tab_number'),
+        lambda r: with_missing(r, f"{r['device__mol__last_name'] or ''} {r['device__mol__first_name'] or ''}".strip()
+                               or 'Не указан') | {'tab': r['device__mol__tab_number'] or ''},
+    )
+    type_labels = {code: str(label) for code, label in DeviceType.choices}
+    by_type = ledger_breakup(
+        items, ('device__device_type',),
+        lambda r: with_missing(r, type_labels.get(r['device__device_type'], 'Не в базе')),
+    )
+    by_management = ledger_breakup(
+        items, ('device__assigned_to__management__name',),
+        lambda r: with_missing(r, r['device__assigned_to__management__name'] or 'Не указано'),
+    )
+    by_department = ledger_breakup(
+        items, ('device__assigned_to__department__name', 'device__assigned_to__management__name'),
+        lambda r: with_missing(r, r['device__assigned_to__department__name'] or 'Не указано')
+        | {'management': r['device__assigned_to__management__name'] or ''},
+    )
+    by_division = ledger_breakup(
+        items, ('device__assigned_to__division__name', 'device__assigned_to__department__name'),
+        lambda r: with_missing(r, r['device__assigned_to__division__name'] or 'Не указано')
+        | {'department': r['device__assigned_to__department__name'] or ''},
+    )
+    data = {
+        'campaign': campaign.name,
+        'overall': overall,
+        'by_day': by_day,
+        'by_location': by_location,
+        'by_commission': by_commission,
+        'by_mol': by_mol,
+        'by_type': by_type,
+        'by_management': by_management,
+        'by_department': by_department,
+        'by_division': by_division,
+    }
+    cache.set(cache_key, data, 600)
+    return data
+
+
+def _missing_qs(campaign_id, department=None):
+    """Позиции ведомости, не предъявленные к инвентаризации (не отсканированы)."""
+    from .models import InventoryCampaign, AuditLedger, AuditLedgerItem, AuditResult
+
+    campaign = InventoryCampaign.objects.filter(pk=campaign_id).first()
+    if not campaign:
+        return None
+    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+    if not ledger:
+        return AuditLedgerItem.objects.none()
+    scan_exists = Exists(AuditResult.objects.filter(
+        serial_number=OuterRef('serial_number'),
+        shift__commission__campaign=campaign,
+    ).exclude(status=AuditResult.Status.DELETED))
+    qs = AuditLedgerItem.objects.filter(ledger=ledger).exclude(scan_exists)
+    if department:
+        qs = qs.filter(device__assigned_to__department__name=department)
+    return qs
+
+
+def inventory_missing_summary(campaign_id, department=None):
+    """Сколько человек и устройств не предъявили."""
+    qs = _missing_qs(campaign_id, department)
+    if qs is None:
+        return None
+    return {
+        'users': qs.values('device__assigned_to').distinct().count(),
+        'devices': qs.count(),
+    }
+
+
+def inventory_missing_items(campaign_id, department=None, search='', page=1, page_size=50):
+    """
+    Плоский список непредъявленного оборудования (для поиска и Excel-сводной):
+    серийник, инвентарный, наименование, пользователь, табельный, МОЛ,
+    управление, департамент, отдел. page_size=None — всё (Excel).
+    """
+    from django.core.paginator import Paginator
+
+    qs = _missing_qs(campaign_id, department)
+    if qs is None:
+        return None
+    if search:
+        qs = qs.filter(
+            Q(employee_name__icontains=search)
+            | Q(employee_tab__icontains=search)
+            | Q(device__assigned_to__last_name__icontains=search)
+            | Q(device__assigned_to__first_name__icontains=search)
+            | Q(device__assigned_to__tab_number__icontains=search)
+        )
+    qs = qs.select_related(
+        'device__mol', 'device__assigned_to__management',
+        'device__assigned_to__department', 'device__assigned_to__division',
+    ).order_by('id')
+
+    def row(i):
+        emp = i.device.assigned_to if i.device else None
+        mol = i.device.mol if i.device else None
+        return {
+            'serial': i.serial_number,
+            'inventory': i.inventory_number,
+            'name': i.device_name or (i.device.name if i.device else ''),
+            'user': i.employee_name or (emp.full_name if emp else ''),
+            'tab': i.employee_tab or (emp.tab_number if emp else ''),
+            'mol': i.mol_name or (mol.get_full_name() if mol else ''),
+            'management': emp.management.name if emp and emp.management else '',
+            'department': emp.department.name if emp and emp.department else '',
+            'division': emp.division.name if emp and emp.division else '',
+        }
+
+    if page_size is None:
+        return {'count': qs.count(), 'results': [row(i) for i in qs]}
+    paginator = Paginator(qs, page_size)
+    p = paginator.get_page(page)
+    return {'count': paginator.count, 'page': p.number, 'pages': paginator.num_pages,
+            'results': [row(i) for i in p.object_list]}
+
+
+def build_inventory_stats_xlsx(stats):
+    """Excel со всеми разрезами аналитики инвентаризации (лист на разрез)."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.styles import Font, PatternFill
+
+    wb = Workbook(write_only=True)
+    header_font = Font(bold=True, color='FFFFFF')
+    header_fill = PatternFill(start_color='0033A0', end_color='0033A0', fill_type='solid')
+
+    def sheet(title, headers, rows):
+        ws = wb.create_sheet(title)
+        styled = []
+        for h in headers:
+            cell = WriteOnlyCell(ws, value=h)
+            cell.font = header_font
+            cell.fill = header_fill
+            styled.append(cell)
+        ws.append(styled)
+        for row in rows:
+            ws.append(row)
+        return ws
+
+    o = stats['overall']
+    sheet('Общая', ['Показатель', 'Значение'], [
+        ['Кампания', stats['campaign']],
+        ['Всего в ведомости', o['ledger_total']],
+        ['Найдено в базе (ведомость)', o['ledger_matched']],
+        ['Отсканировано всего', o['scanned_total']],
+        ['Отсканировано за сегодня', o['scanned_today']],
+        ['Найдено в базе (сканы)', o['found_db']],
+        ['Сканы, совпавшие с ведомостью', o['in_ledger']],
+        ['Не предъявлено (недостача)', o['missing']],
+        ['Излишки (сканы вне ведомости)', o['extra']],
+    ])
+    sheet('По дням', ['Дата', 'Отсканировано', 'Найдено в базе'],
+          [[r['date'], r['scanned'], r['found']] for r in stats['by_day']])
+    sheet('По локациям', ['Локация', 'Отсканировано', 'Найдено'],
+          [[r['location'], r['scanned'], r['found']] for r in stats['by_location']])
+    sheet('По комиссиям', ['Комиссия', 'Отсканировано', 'Найдено', 'В ведомости'],
+          [[r['commission'], r['scanned'], r['found'], r['in_ledger']] for r in stats['by_commission']])
+    sheet('По МОЛ', ['МОЛ', 'Табельный', 'Числится', 'Предъявлено', 'Не предъявлено'],
+          [[r['name'], r['tab'], r['total'], r['presented'], r['missing']] for r in stats['by_mol']])
+    sheet('По типам', ['Тип', 'Числится', 'Предъявлено', 'Не предъявлено'],
+          [[r['name'], r['total'], r['presented'], r['missing']] for r in stats['by_type']])
+    sheet('По управлениям', ['Управление', 'Числится', 'Предъявлено', 'Не предъявлено'],
+          [[r['name'], r['total'], r['presented'], r['missing']] for r in stats['by_management']])
+    sheet('По департаментам', ['Департамент', 'Управление', 'Числится', 'Предъявлено', 'Не предъявлено'],
+          [[r['name'], r['management'], r['total'], r['presented'], r['missing']] for r in stats['by_department']])
+    sheet('По отделам', ['Отдел', 'Департамент', 'Числится', 'Предъявлено', 'Не предъявлено'],
+          [[r['name'], r['department'], r['total'], r['presented'], r['missing']] for r in stats['by_division']])
+    sheet('Не предъявлено (оборудование)',
+          ['Серийный номер', 'Инвентарный номер', 'Наименование', 'Пользователь', 'Табельный',
+           'МОЛ', 'Управление', 'Департамент', 'Отдел'],
+          [[r['serial'], r['inventory'], r['name'], r['user'], r['tab'],
+            r['mol'], r['management'], r['department'], r['division']] for r in stats.get('missing_items', [])])
+
+    # стилизация шапок (write_only: проходим по готовым листам нельзя — стили задаём при append)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

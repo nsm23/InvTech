@@ -7,7 +7,6 @@ import SearchPanel from '../components/search/SearchPanel';
 import DeviceHistory from '../components/device/DeviceHistory';
 import MassSearchResults from '../components/search/MassSearchResults';
 import LabelPrinterModal from '../components/labels/LabelPrinterModal';
-import DashboardStats from '../components/dashboard/DashboardStats';
 import Header from '../components/layout/Header';
 import '../styles/dashboard.css';
 
@@ -132,11 +131,6 @@ const DashboardPage = () => {
   return (
     <div className="dashboard">
       <Header active="dashboard" onPrintLabels={() => setShowLabelPrinter(true)} />
-
-      {/* Dashboard Statistics */}
-      <div className="container-fluid" style={{ padding: '1rem 2rem' }}>
-        <DashboardStats compact={true} />
-      </div>
 
       {/* Main Content */}
       <div className="dashboard-content container-fluid">

@@ -126,13 +126,15 @@ class SelfAuditLinkSerializer(serializers.ModelSerializer):
 class SelfAuditResultSerializer(serializers.ModelSerializer):
     employee_name = serializers.CharField(source='employee.full_name', read_only=True)
     device_name = serializers.CharField(source='device.name', read_only=True)
+    serial_number = serializers.CharField(source='device.serial_number', read_only=True)
+    inventory_number = serializers.CharField(source='device.inventory_number', read_only=True)
     photos = SelfAuditPhotoSerializer(many=True, read_only=True)
 
     class Meta:
         model = SelfAuditResult
         fields = [
             'id', 'link', 'employee', 'employee_name',
-            'device', 'device_name', 'photos',
+            'device', 'device_name', 'serial_number', 'inventory_number', 'photos',
             'status', 'submitted_at', 'verified_at',
             'verified_by', 'rejection_reason',
         ]
@@ -146,13 +148,14 @@ class SelfAuditResultSerializer(serializers.ModelSerializer):
 
 class AuditLedgerItemSerializer(serializers.ModelSerializer):
     matched = serializers.SerializerMethodField()
+    scanned = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = AuditLedgerItem
         fields = [
             'id', 'ledger', 'device_name', 'serial_number',
             'inventory_number', 'mol_name', 'employee_name',
-            'employee_tab', 'device', 'employee', 'matched',
+            'employee_tab', 'device', 'employee', 'matched', 'scanned',
         ]
 
     def get_matched(self, obj):
@@ -160,16 +163,10 @@ class AuditLedgerItemSerializer(serializers.ModelSerializer):
 
 
 class AuditLedgerSerializer(serializers.ModelSerializer):
-    items_count = serializers.SerializerMethodField()
-
     class Meta:
         model = AuditLedger
         fields = [
-            'id', 'commission', 'uploaded_by',
-            'uploaded_at', 'file', 'items_count',
+            'id', 'campaign', 'uploaded_by', 'uploaded_at', 'file',
+            'status', 'items_count', 'matched_count', 'error',
         ]
-        read_only_fields = ['uploaded_by', 'uploaded_at']
-
-    def get_items_count(self, obj):
-        ann = getattr(obj, 'items_count_ann', None)
-        return ann if ann is not None else obj.items.count()
+        read_only_fields = ['uploaded_by', 'uploaded_at', 'status', 'items_count', 'matched_count', 'error']

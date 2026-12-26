@@ -3,6 +3,7 @@
 """
 from datetime import timedelta
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes, parser_classes
 from rest_framework.permissions import AllowAny
@@ -37,6 +38,11 @@ def _employee_data(employee):
     }
 
 
+def _client_ip(request):
+    xff = request.META.get('HTTP_X_FORWARDED_FOR')
+    return xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def start_self_audit(request):
@@ -44,12 +50,30 @@ def start_self_audit(request):
     Ввод табельного → генерация ссылки (24ч).
     НЕ возвращает данные сотрудника (защита от перебора табельных).
     Данные отдаются только по токену в self_audit_session.
+    Анонимно: 1 ссылка в сутки с одного IP (повторный ввод своего табельного
+    возвращает ту же действующую ссылку). Авторизованные — без лимита.
     """
-    from rest_framework.throttling import AnonRateThrottle
-
     tab_number = (request.data.get('tab_number') or '').strip()
     if not tab_number:
         return Response({'error': 'Укажите табельный номер'}, status=400)
+
+    is_anon = not request.user.is_authenticated
+    ip_key = f'selfaudit_start_ip:{_client_ip(request)}'
+    if is_anon:
+        cached_token = cache.get(ip_key)
+        if cached_token:
+            existing = SelfAuditLink.objects.filter(token=cached_token).select_related('used_by').first()
+            if (existing and existing.expires_at > timezone.now()
+                    and existing.used_by and existing.used_by.tab_number == tab_number):
+                return Response({
+                    'token': str(existing.token),
+                    'url': f'/self-audit/{existing.token}/',
+                    'expires_at': existing.expires_at,
+                }, status=200)
+            return Response({
+                'error': 'С одного IP можно получить только одну ссылку в сутки. '
+                         'Используйте ранее полученную ссылку или попробуйте завтра.',
+            }, status=429)
 
     employee = Employee.objects.filter(tab_number=tab_number, is_active=True).first()
     if not employee:
@@ -62,6 +86,9 @@ def start_self_audit(request):
         used_by=employee,  # привязываем сразу к сотруднику
         max_uses=100,
     )
+
+    if is_anon:
+        cache.set(ip_key, str(link.token), getattr(settings, 'SELF_AUDIT_LINK_TTL_HOURS', 24) * 3600)
 
     return Response({
         'token': str(link.token),
@@ -129,6 +156,10 @@ def submit_self_audit(request, token):
         return Response({'error': f'Минимум {min_photos} фото'}, status=400)
     if len(photos) > max_photos:
         return Response({'error': f'Максимум {max_photos} фото'}, status=400)
+    max_mb = getattr(settings, 'SELF_AUDIT_MAX_PHOTO_MB', 5)
+    for f in photos:
+        if f.size > max_mb * 1024 * 1024:
+            return Response({'error': f'Фото «{f.name}» больше {max_mb} МБ'}, status=400)
 
     # Сотрудник привязан к ссылке при создании
     employee = link.used_by
@@ -160,8 +191,16 @@ def submit_self_audit(request, token):
             for old in result.photos.all():
                 old.photo.delete(save=False)
                 old.delete()
-        for f in photos:
-            photo = SelfAuditPhoto.objects.create(photo=f)
+        # Имя фото = серийный номер устройства (+ индекс, т.к. фото 2-3)
+        import os
+        import re
+        from django.core.files.base import ContentFile
+        safe_serial = re.sub(r'[^A-Za-z0-9_-]', '_', device.serial_number)
+        for idx, f in enumerate(photos, 1):
+            ext = os.path.splitext(f.name)[1].lower() or '.jpg'
+            photo = SelfAuditPhoto()
+            photo.photo.save(f'{safe_serial}_{idx}{ext}', ContentFile(f.read()), save=False)
+            photo.save()
             result.photos.add(photo)
 
         SelfAuditLink.objects.filter(pk=link.pk).update(

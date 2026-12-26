@@ -125,19 +125,13 @@ class SelfAuditPhotoAdmin(admin.ModelAdmin):
 # Ведомость
 # =============================================================================
 
-class AuditLedgerItemInline(admin.TabularInline):
-    model = AuditLedgerItem
-    extra = 0
-    readonly_fields = ("device_name", "serial_number", "inventory_number", "mol_name", "employee_name", "employee_tab")
-
-
 @admin.register(AuditLedger)
 class AuditLedgerAdmin(admin.ModelAdmin):
-    list_display = ("commission", "uploaded_by", "uploaded_at")
-    list_filter = ("uploaded_at",)
-    search_fields = ("commission__name",)
-    inlines = [AuditLedgerItemInline]
-    readonly_fields = ("uploaded_at",)
+    # Без inline позиций: ведомость — 150к строк, inline убил бы админку
+    list_display = ("campaign", "status", "items_count", "matched_count", "uploaded_by", "uploaded_at")
+    list_filter = ("status", "uploaded_at")
+    search_fields = ("campaign__name",)
+    readonly_fields = ("uploaded_at", "status", "items_count", "matched_count", "error")
 
 
 @admin.register(AuditLedgerItem)

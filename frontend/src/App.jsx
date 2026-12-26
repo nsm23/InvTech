@@ -7,6 +7,7 @@ import DismissalsPage from './pages/DismissalsPage'
 import InventoryPage from './pages/InventoryPage'
 import WarehousePage from './pages/WarehousePage'
 import ProfilePage from './pages/ProfilePage'
+import AnalyticsPage from './pages/AnalyticsPage'
 import SelfAuditPage from './pages/SelfAuditPage'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -57,6 +58,14 @@ export default function App() {
         element={
           <Protected>
             <ProfilePage />
+          </Protected>
+        }
+      />
+      <Route
+        path="/analytics"
+        element={
+          <Protected>
+            <AnalyticsPage />
           </Protected>
         }
       />

@@ -34,6 +34,35 @@
   margin-top: 1.5rem;
 }
 
+.selfaudit-instructions {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed rgba(0, 51, 160, 0.2);
+  text-align: left;
+}
+
+.selfaudit-instructions h2 {
+  font-size: 1rem;
+  color: var(--vtb-blue, #0033A0);
+  margin-bottom: 0.75rem;
+}
+
+.selfaudit-instructions ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #444;
+}
+
+.selfaudit-note {
+  margin-top: 1rem;
+  font-size: 0.78rem;
+  color: #999;
+}
+
 .selfaudit-header {
   text-align: center;
   margin-bottom: 2rem;

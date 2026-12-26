@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { getCampaigns, getCommissions, getShifts, exportShift } from '../../services/inventory';
+import { getCampaigns, getCommissions, getShifts, exportShift, exportCampaign, exportReconciliation } from '../../services/inventory';
+import LedgerModal from './LedgerModal';
 import { formatDateTime } from '../../utils/format';
 
 const ArchivePanel = () => {
@@ -7,6 +8,7 @@ const ArchivePanel = () => {
   const [expanded, setExpanded] = useState(null); // id раскрытой кампании
   const [commissions, setCommissions] = useState([]);
   const [shiftsByCommission, setShiftsByCommission] = useState({});
+  const [ledgerCampaign, setLedgerCampaign] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => { load(); }, []);
@@ -83,9 +85,29 @@ const ArchivePanel = () => {
                   <span className="archive-dates"> ({campaign.start_date} — {campaign.end_date})</span>
                   <span className="archive-count"> · комиссий: {campaign.commissions_count}</span>
                 </div>
-                <button className="btn btn-small btn-secondary">
-                  {expanded === campaign.id ? '🔼 Свернуть' : '🔽 Раскрыть'}
-                </button>
+                <span className="archive-actions">
+                  <button
+                    className="btn btn-small btn-secondary"
+                    onClick={(e) => { e.stopPropagation(); setLedgerCampaign(campaign); }}
+                  >
+                    📊 Ведомость
+                  </button>
+                  <button
+                    className="btn btn-small btn-success"
+                    onClick={(e) => { e.stopPropagation(); exportReconciliation(campaign.id); }}
+                  >
+                    📥 Сличительная
+                  </button>
+                  <button
+                    className="btn btn-small btn-primary"
+                    onClick={(e) => { e.stopPropagation(); exportCampaign(campaign.id); }}
+                  >
+                    📥 Выгрузка аудитора
+                  </button>
+                  <button className="btn btn-small btn-secondary">
+                    {expanded === campaign.id ? '🔼 Свернуть' : '🔽 Раскрыть'}
+                  </button>
+                </span>
               </div>
 
               {expanded === campaign.id && (
@@ -134,6 +156,10 @@ const ArchivePanel = () => {
           ))}
         </div>
       ))}
+
+      {ledgerCampaign && (
+        <LedgerModal campaign={ledgerCampaign} onClose={() => setLedgerCampaign(null)} />
+      )}
     </div>
   );
 };

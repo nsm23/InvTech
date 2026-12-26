@@ -5,17 +5,23 @@ import { formatDateTime } from '../../utils/format';
 const VerificationPanel = () => {
   const [results, setResults] = useState([]);
   const [filter, setFilter] = useState('PENDING');
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [zoomPhoto, setZoomPhoto] = useState(null);
 
-  useEffect(() => { load(); }, [filter]);
+  useEffect(() => { load(); }, [filter, search]);
 
   const load = async () => {
     setLoading(true);
     try {
-      const data = await getSelfAuditResults(filter ? { status: filter } : {});
+      // Поиск идёт по всем статусам, фильтр статуса — только без поиска
+      const params = {};
+      if (search) params.search = search;
+      else if (filter) params.status = filter;
+      const data = await getSelfAuditResults(params);
       setResults(data.results || data);
     } catch (err) {
       console.error('Ошибка загрузки:', err);
@@ -51,6 +57,26 @@ const VerificationPanel = () => {
 
   return (
     <div className="verification-panel">
+      {/* Поиск по всем статусам */}
+      <div className="verification-search">
+        <input
+          type="text" className="form-control"
+          placeholder="Поиск: наименование, серийный, инвентарный, сотрудник, табельный"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') setSearch(query.trim()); }}
+        />
+        <button className="btn btn-small btn-primary" onClick={() => setSearch(query.trim())}>
+          🔍 Найти
+        </button>
+        {search && (
+          <button className="btn btn-small btn-secondary" onClick={() => { setQuery(''); setSearch(''); }}>
+            ✕ Сброс
+          </button>
+        )}
+      </div>
+      {search && <p className="form-text" style={{ textAlign: 'center', marginBottom: '0.75rem' }}>Ищем «{search}» по всем статусам</p>}
+
       {/* Фильтры */}
       <div className="filters" style={{ marginBottom: '1.5rem' }}>
         {[['PENDING', '🕐 Ожидают'], ['VERIFIED', '✅ Учтено'], ['REJECTED', '❌ Не учтено'], ['', 'Все']].map(([val, label]) => (
@@ -78,6 +104,7 @@ const VerificationPanel = () => {
             <div key={r.id} className="verification-card">
               <div className="verification-info">
                 <h3>{r.device_name}</h3>
+                <p className="form-text">SN: {r.serial_number}{r.inventory_number ? ` | INV: {r.inventory_number}` : ''}</p>
                 <p>👤 {r.employee_name}</p>
                 <p className="form-text">Отправлено: {formatDateTime(r.submitted_at)}</p>
                 <span className={`status-badge ${r.status === 'VERIFIED' ? 'active' : 'inactive'}`}>
@@ -103,10 +130,10 @@ const VerificationPanel = () => {
               {/* Действия */}
               {r.status === 'PENDING' && (
                 <div className="verification-actions">
-                  <button className="btn btn-success" onClick={() => handleVerify(r.id)}>
+                  <button className="btn btn-small btn-success" onClick={() => handleVerify(r.id)}>
                     ✅ Учтено
                   </button>
-                  <button className="btn btn-danger" onClick={() => setRejectTarget(r)}>
+                  <button className="btn btn-small btn-danger" onClick={() => setRejectTarget(r)}>
                     ❌ Не учтено
                   </button>
                 </div>

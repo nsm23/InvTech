@@ -123,6 +123,9 @@ class InventoryCampaign(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="campaigns_completed", verbose_name="Кто завершил",
     )
+    reconciliation_file = models.FileField(
+        "Сличительная ведомость", upload_to="reconciliations/", null=True, blank=True,
+    )
 
     class Meta:
         verbose_name = "Кампания инвентаризации"
@@ -531,13 +534,21 @@ class SelfAuditResult(models.Model):
 # =============================================================================
 
 class AuditLedger(models.Model):
-    """Ведомость инвентаризации (загружается из Excel)"""
-    
-    commission = models.ForeignKey(
-        Commission,
+    """
+    Ведомость инвентаризации — одна общая на кампанию (140-150к строк).
+    Загружает админ/аудитор; парсится в фоне (Celery), сверка со сканами кампании.
+    """
+
+    class Status(models.TextChoices):
+        PARSING = "PARSING", "Парсится"
+        READY = "READY", "Готово"
+        ERROR = "ERROR", "Ошибка"
+
+    campaign = models.ForeignKey(
+        InventoryCampaign,
         on_delete=models.CASCADE,
         related_name="ledgers",
-        verbose_name="Комиссия",
+        verbose_name="Кампания инвентаризации",
     )
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -548,6 +559,12 @@ class AuditLedger(models.Model):
     )
     uploaded_at = models.DateTimeField("Загружено", auto_now_add=True)
     file = models.FileField("Файл Excel", upload_to="audit_ledgers/")
+    status = models.CharField(
+        "Статус", max_length=10, choices=Status.choices, default=Status.PARSING, db_index=True,
+    )
+    items_count = models.IntegerField("Позиций", default=0)
+    matched_count = models.IntegerField("Найдено в базе", default=0)
+    error = models.TextField("Ошибка парсинга", blank=True)
     
     class Meta:
         verbose_name = "Ведомость инвентаризации"
@@ -593,6 +610,9 @@ class AuditLedgerItem(models.Model):
     class Meta:
         verbose_name = "Позиция ведомости"
         verbose_name_plural = "Позиции ведомости"
-    
+        indexes = [
+            models.Index(fields=["serial_number"]),
+        ]
+
     def __str__(self):
         return f"{self.device_name} ({self.serial_number})"

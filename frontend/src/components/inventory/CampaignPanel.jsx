@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { getCampaigns, startCampaign, finishCampaign } from '../../services/inventory';
+import { getCampaigns, startCampaign, finishCampaign, exportCampaign } from '../../services/inventory';
+import LedgerModal from './LedgerModal';
 
 const CampaignPanel = ({ canManage, onCampaignChange }) => {
   const [campaigns, setCampaigns] = useState([]);
   const [showStart, setShowStart] = useState(false);
+  const [showLedger, setShowLedger] = useState(false);
   const [form, setForm] = useState({ name: '', start_date: '', end_date: '' });
   const [loading, setLoading] = useState(false);
 
@@ -42,7 +44,7 @@ const CampaignPanel = ({ canManage, onCampaignChange }) => {
 
   const handleFinish = async () => {
     if (!window.confirm(
-      'Закончить инвентаризацию?\n\nВсе комиссии будут деактивированы, смены закрыты, данные уйдут в архив.'
+      'Закончить инвентаризацию?\n\nВсе комиссии будут деактивированы, смены закрыты, данные уйдут в архив.\nСличительная ведомость по ненайденному оборудованию сформируется автоматически.'
     )) return;
     try {
       const res = await finishCampaign(active.id);
@@ -73,9 +75,17 @@ const CampaignPanel = ({ canManage, onCampaignChange }) => {
                 : `⏳ Осталось ${active.days_left} дн.`}
             </span>
             {canManage && (
-              <button className="btn btn-danger" onClick={handleFinish}>
-                🏁 Закончить инвентаризацию
-              </button>
+              <>
+                <button className="btn btn-small btn-secondary" onClick={() => setShowLedger(true)}>
+                  📊 Ведомость
+                </button>
+                <button className="btn btn-small btn-secondary" onClick={() => exportCampaign(active.id)}>
+                  📥 Выгрузка для аудитора
+                </button>
+                <button className="btn btn-danger" onClick={handleFinish}>
+                  🏁 Закончить инвентаризацию
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -91,6 +101,10 @@ const CampaignPanel = ({ canManage, onCampaignChange }) => {
       )}
 
       {/* Архив перенесён в отдельную вкладку "📁 Архив" */}
+
+      {showLedger && active && (
+        <LedgerModal campaign={active} onClose={() => setShowLedger(false)} />
+      )}
 
       {/* Модалка запуска */}
       {showStart && (

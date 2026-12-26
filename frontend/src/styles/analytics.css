@@ -1,0 +1,226 @@
+/* Аналитика + умный аналитик */
+.analytics-page {
+  padding: 2rem 1rem;
+}
+
+.analytics-section {
+  margin-bottom: 2rem;
+}
+
+.analytics-section h2 {
+  color: var(--vtb-blue);
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.analytics-sub {
+  color: #777;
+  font-size: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.analytics-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 1.5rem;
+}
+
+.analytics-card {
+  background: var(--vtb-white);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 20px rgba(0, 51, 160, 0.08);
+  border: 1px solid rgba(0, 51, 160, 0.08);
+}
+
+.analytics-card h2 {
+  font-size: 1rem;
+  color: var(--vtb-blue);
+  margin-bottom: 1rem;
+}
+
+/* Бар-чарты с прямыми подписями */
+.bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 48px;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+
+.bar-label {
+  color: #555;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  background: rgba(0, 51, 160, 0.06);
+  border-radius: 6px;
+  height: 14px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  min-width: 2px;
+  transition: width 0.4s ease;
+}
+
+.bar-value {
+  font-weight: 700;
+  color: #222;
+  text-align: right;
+}
+
+/* Загрузка истории */
+.history-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.history-upload-label {
+  cursor: pointer;
+  margin: 0;
+}
+
+.history-report {
+  margin-top: 0.75rem;
+  color: #1d8348;
+}
+
+/* Инсайты */
+.insights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.insight-card {
+  background: var(--vtb-white);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(0, 51, 160, 0.08);
+  border-left: 5px solid #78909c;
+  box-shadow: 0 3px 12px rgba(0, 51, 160, 0.06);
+}
+
+.insight-card.critical { border-left-color: #a12622; }
+.insight-card.warning { border-left-color: #b45309; }
+.insight-card.info { border-left-color: #0070c0; }
+
+.insight-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.insight-icon {
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+
+.insight-titles {
+  flex: 1;
+}
+
+.insight-titles h3 {
+  font-size: 0.95rem;
+  color: #222;
+  margin: 0 0 0.25rem;
+}
+
+.insight-titles p {
+  font-size: 0.8rem;
+  color: #777;
+  margin: 0;
+}
+
+.insight-count {
+  background: rgba(0, 51, 160, 0.08);
+  color: var(--vtb-blue);
+  font-weight: 800;
+  font-size: 0.9rem;
+  border-radius: 12px;
+  padding: 0.2rem 0.7rem;
+}
+
+.insight-card.critical .insight-count { background: rgba(161, 38, 34, 0.1); color: #a12622; }
+.insight-card.warning .insight-count { background: rgba(180, 83, 9, 0.1); color: #b45309; }
+
+.insight-toggle {
+  margin-top: 0.6rem;
+  background: none;
+  border: none;
+  color: var(--vtb-blue);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.insight-items {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0 0;
+  border-top: 1px dashed rgba(0, 51, 160, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.insight-items li {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.insight-serial {
+  color: #888;
+  font-family: monospace;
+}
+
+.insight-extra {
+  color: #b45309;
+}
+
+/* Таблица топ МОЛ */
+.analytics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.analytics-table th,
+.analytics-table td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid rgba(0, 51, 160, 0.08);
+}
+
+.analytics-table th {
+  color: var(--vtb-blue);
+}
+
+.analytics-table td:last-child {
+  text-align: right;
+  font-weight: 700;
+}

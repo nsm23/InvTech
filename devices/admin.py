@@ -95,6 +95,16 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
             },
         ),
         (
+            "Срок эксплуатации",
+            {
+                "fields": (
+                    "purchase_date",
+                    "useful_life_years",
+                ),
+                "classes": ("wide",),
+            },
+        ),
+        (
             "Локация и заметки",
             {
                 "fields": (

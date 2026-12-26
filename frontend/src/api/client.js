@@ -4,6 +4,9 @@ import axios from 'axios'
 const TOKEN_KEY = 'invtech_access'
 const REFRESH_KEY = 'invtech_refresh'
 
+// Логи запросов/ответов (могут содержать пароли и токены) — только в dev-режиме.
+const DEBUG = import.meta.env.DEV
+
 export const tokenStore = {
   getAccess: () => localStorage.getItem(TOKEN_KEY),
   getRefresh: () => localStorage.getItem(REFRESH_KEY),
@@ -28,7 +31,7 @@ client.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
-  console.log('[Axios] Запрос:', config.method?.toUpperCase(), config.url, config.data)
+  if (DEBUG) console.log('[Axios] Запрос:', config.method?.toUpperCase(), config.url)
   return config
 })
 
@@ -37,11 +40,11 @@ let refreshPromise = null
 // При 401 пробуем обновить access через refresh-токен один раз.
 client.interceptors.response.use(
   (response) => {
-    console.log('[Axios] Ответ:', response.status, response.config.url, response.data)
+    if (DEBUG) console.log('[Axios] Ответ:', response.status, response.config.url)
     return response
   },
   async (error) => {
-    console.log('[Axios] Ошибка:', error.response?.status, error.config?.url, error.message)
+    if (DEBUG) console.log('[Axios] Ошибка:', error.response?.status, error.config?.url, error.message)
     const original = error.config
     if (error.response?.status !== 401 || original._retry) {
       return Promise.reject(error)

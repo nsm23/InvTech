@@ -30,6 +30,20 @@ class DeviceStatus(models.TextChoices):
     RESERVED = "RESERVED", _("ЗАРЕЗЕРВИРОВАН")
 
 
+# Нормативные сроки службы по типам (лет), если не указан индивидуальный
+DEFAULT_LIFE_YEARS = {
+    "SYSTEM": 5,
+    "MONITOR": 7,
+    "LAPTOP": 5,
+    "TABLET": 5,
+    "PHONE": 3,
+    "TA": 5,
+    "RAM": 10,
+    "SSD": 5,
+    "OTHER": 5,
+}
+
+
 class Device(models.Model):
     inventory_number = models.CharField(
         "Инвентарный номер",
@@ -84,6 +98,13 @@ class Device(models.Model):
         verbose_name="Локация",
     )
     notes = models.CharField("Примечания", max_length=100, blank=True)
+    purchase_date = models.DateField(
+        "Дата покупки/ввода в эксплуатацию", null=True, blank=True
+    )
+    useful_life_years = models.PositiveSmallIntegerField(
+        "Срок службы (лет)", null=True, blank=True,
+        help_text="Если не указан — берётся норматив по типу оборудования",
+    )
     is_active = models.BooleanField("Активен", default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -95,6 +116,21 @@ class Device(models.Model):
         verbose_name="Кем создан",
     )
     history = HistoricalRecords()
+
+    @property
+    def life_years(self):
+        """Индивидуальный срок службы или норматив по типу."""
+        return self.useful_life_years or DEFAULT_LIFE_YEARS.get(self.device_type, 5)
+
+    @property
+    def end_of_life(self):
+        """Дата окончания срока эксплуатации (None если нет даты покупки)."""
+        if not self.purchase_date:
+            return None
+        try:
+            return self.purchase_date.replace(year=self.purchase_date.year + self.life_years)
+        except ValueError:  # 29 февраля
+            return self.purchase_date.replace(year=self.purchase_date.year + self.life_years, day=28)
 
     class Meta:
         ordering = ["inventory_number", "serial_number", "mol"]
@@ -133,11 +169,8 @@ class Device(models.Model):
             self.assigned_to = None
             self.location = None
         else:
-            if self.assigned_to:
-                user_location = self.assigned_to.locations.first()
-                if user_location:
-                    self.location = user_location
-            elif self.mol:
+            # assigned_to — Employee (без локаций); локацию подтягиваем только от МОЛ
+            if self.mol:
                 mol_location = self.mol.locations.first()
                 if mol_location:
                     self.location = mol_location

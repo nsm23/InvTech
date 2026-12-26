@@ -11,11 +11,13 @@ from rest_framework.parsers import MultiPartParser
 
 from devices.permissions import IsAdminOrMOL
 from .permissions import IsAuditorOrAdmin
+from rest_framework.pagination import PageNumberPagination
+
 from .models import (
     InventoryCampaign,
     Commission, Shift, AuditResult,
     SelfAuditLink, SelfAuditResult,
-    AuditLedger,
+    AuditLedger, AuditLedgerItem,
 )
 from .serializers import (
     InventoryCampaignSerializer,
@@ -26,7 +28,6 @@ from .serializers import (
 from .services import (
     import_devices_from_excel,
     create_scan_result,
-    parse_ledger_file,
     build_ledger_template,
 )
 
@@ -43,7 +44,7 @@ class DeviceImportView(APIView):
             return Response(
                 {"error": "Файл не передан"}, status=status.HTTP_400_BAD_REQUEST
             )
-        report = import_devices_from_excel(file_obj)
+        report = import_devices_from_excel(file_obj, request.user)
         http_status = status.HTTP_400_BAD_REQUEST if report["errors"] else status.HTTP_200_OK
         return Response(report, status=http_status)
 
@@ -107,10 +108,147 @@ class InventoryCampaignViewSet(viewsets.ModelViewSet):
         if campaign.status == InventoryCampaign.Status.COMPLETED:
             return Response({'error': 'Инвентаризация уже завершена'}, status=status.HTTP_400_BAD_REQUEST)
         campaign.finish(user)
+        from taskapp.tasks import generate_reconciliation_task
+        generate_reconciliation_task.delay(campaign.id)
         return Response({
             'status': 'completed',
             'commissions_archived': campaign.commissions.count(),
         })
+
+    @action(detail=True, methods=['get'])
+    def stats(self, request, pk=None):
+        """Аналитика инвентаризации: все разрезы (кэш 10 мин)."""
+        from .services import inventory_stats
+        data = inventory_stats(pk, department=request.query_params.get('department'))
+        if data is None:
+            return Response({'error': 'Кампания не найдена'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(data)
+
+    @action(detail=True, methods=['get'])
+    def stats_users(self, request, pk=None):
+        """Не предъявили: без поиска — счётчики (люди/устройства), с поиском — плоский список."""
+        from .services import inventory_missing_summary, inventory_missing_items
+        department = request.query_params.get('department')
+        search = (request.query_params.get('search') or '').strip()
+        if search:
+            data = inventory_missing_items(
+                pk, department=department, search=search,
+                page=int(request.query_params.get('page', 1)),
+            )
+        else:
+            data = inventory_missing_summary(pk, department=department)
+        if data is None:
+            return Response({'error': 'Кампания не найдена'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(data)
+
+    @action(detail=True, methods=['get'])
+    def stats_export(self, request, pk=None):
+        """Excel со всеми разрезами аналитики инвентаризации."""
+        from .services import inventory_stats, inventory_missing_items, build_inventory_stats_xlsx
+        department = request.query_params.get('department')
+        data = inventory_stats(pk, department=department)
+        if data is None:
+            return Response({'error': 'Кампания не найдена'}, status=status.HTTP_404_NOT_FOUND)
+        data['missing_items'] = inventory_missing_items(pk, department=department, page_size=None)['results']
+        response = HttpResponse(
+            build_inventory_stats_xlsx(data),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="inventory_stats_{pk}.xlsx"'
+        return response
+
+    @action(detail=True, methods=['get'])
+    def reconciliation(self, request, pk=None):
+        """Сличительная ведомость по ненайденному оборудованию (недостача + излишки)."""
+        campaign = self.get_object()
+        if not campaign.reconciliation_file:
+            from .services import build_reconciliation
+            build_reconciliation(campaign)
+        response = HttpResponse(
+            campaign.reconciliation_file.read(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="reconciliation_{campaign.id}.xlsx"'
+        return response
+
+    @action(detail=True, methods=['get'])
+    def export(self, request, pk=None):
+        """
+        Выгрузка для аудитора: Excel с двумя листами —
+        «Сканы» (все смены комиссий кампании) и «Самоинвентаризация»
+        (результаты, отправленные в период кампании).
+        """
+        campaign = self.get_object()
+        user = request.user
+        if not (user.has_role('ADMIN') or user.has_role('AUDITOR') or user.is_superuser or user.is_staff):
+            return Response({'error': 'Выгрузка доступна только аудитору'}, status=status.HTTP_403_FORBIDDEN)
+
+        import io
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill
+
+        wb = Workbook()
+        header_font = Font(bold=True, color='FFFFFF')
+        header_fill = PatternFill(start_color='0033A0', end_color='0033A0', fill_type='solid')
+
+        ws = wb.active
+        ws.title = 'Сканы'
+        ws.append(['Комиссия', 'Проверяющий', 'Время', 'Серийный номер', 'Инвентарный номер',
+                   'Наименование', 'Статус', 'Источник', 'Дубликат', 'Локация'])
+        for cell in ws[1]:
+            cell.font = header_font
+            cell.fill = header_fill
+        status_labels = dict(AuditResult.Status.choices)
+        source_labels = dict(AuditResult.Source.choices)
+        scans = AuditResult.objects.filter(
+            shift__commission__campaign=campaign
+        ).select_related('shift__commission', 'scanned_by', 'device', 'location').order_by('scanned_at')
+        for r in scans:
+            ws.append([
+                r.shift.commission.name,
+                r.scanned_by.get_full_name() if r.scanned_by else '',
+                r.scanned_at.strftime('%d.%m.%Y %H:%M'),
+                r.serial_number,
+                r.inventory_number,
+                r.device.name if r.device else (r.declared_name or ''),
+                status_labels.get(r.status, r.status),
+                source_labels.get(r.scan_source, r.scan_source),
+                'Да' if r.is_duplicate else '',
+                r.location.full_address if r.location else '',
+            ])
+
+        ws2 = wb.create_sheet('Самоинвентаризация')
+        ws2.append(['Сотрудник', 'Табельный', 'Серийный номер', 'Инвентарный номер', 'Наименование',
+                    'Статус', 'Отправлено', 'Проверил', 'Причина отклонения', 'Фото'])
+        for cell in ws2[1]:
+            cell.font = header_font
+            cell.fill = header_fill
+        sa_labels = dict(SelfAuditResult.Status.choices)
+        self_audits = SelfAuditResult.objects.filter(
+            submitted_at__date__range=(campaign.start_date, campaign.end_date)
+        ).select_related('employee', 'device', 'verified_by').prefetch_related('photos')
+        for r in self_audits:
+            ws2.append([
+                r.employee.full_name,
+                r.employee.tab_number,
+                r.device.serial_number,
+                r.device.inventory_number,
+                r.device.name,
+                sa_labels.get(r.status, r.status),
+                r.submitted_at.strftime('%d.%m.%Y %H:%M'),
+                r.verified_by.get_full_name() if r.verified_by else '',
+                r.rejection_reason or '',
+                r.photos.count(),
+            ])
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        response = HttpResponse(
+            buf.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        response['Content-Disposition'] = f'attachment; filename="campaign_{campaign.id}_audit.xlsx"'
+        return response
 
 
 class CommissionViewSet(viewsets.ModelViewSet):
@@ -742,6 +880,39 @@ class SelfAuditLinkViewSet(viewsets.ReadOnlyModelViewSet):
         return super().get_queryset().filter(created_by=user)
 
 
+def _notify_self_audit(result, verified):
+    """
+    Отбивка сотруднику на почту: учтено / не учтено.
+    Работает, когда подключён почтовый ящик (EMAIL_HOST_USER в env);
+    пока ящик не подключён или у сотрудника нет email — тихо пропускаем.
+    """
+    from django.conf import settings
+    email = result.employee.email
+    if not email or not getattr(settings, 'EMAIL_HOST_USER', ''):
+        return
+    from taskapp.tasks import send_email_task
+    device = result.device
+    if verified:
+        subject = '✅ Самоинвентаризация учтена'
+        body = (
+            f'Здравствуйте, {result.employee.full_name}!\n\n'
+            f'Оборудование «{device.name}» (серийный номер {device.serial_number}) '
+            f'подтверждено комиссией и учтено.\n\n'
+            f'С уважением,\nУПП ДППСИС — система учёта оборудования'
+        )
+    else:
+        subject = '❌ Самоинвентаризация не учтена'
+        body = (
+            f'Здравствуйте, {result.employee.full_name}!\n\n'
+            f'Оборудование «{device.name}» (серийный номер {device.serial_number}) '
+            f'не учтено комиссией.\n'
+            f'Причина: {result.rejection_reason or "не указана"}.\n'
+            f'Вы можете отправить фото заново по вашей ссылке самоинвентаризации.\n\n'
+            f'С уважением,\nУПП ДППСИС — система учёта оборудования'
+        )
+    send_email_task.delay(subject, body, [email])
+
+
 class SelfAuditResultViewSet(viewsets.ModelViewSet):
     """ViewSet для результатов самоинвентаризации"""
     queryset = SelfAuditResult.objects.select_related('link', 'employee', 'device', 'verified_by').prefetch_related('photos')
@@ -758,6 +929,16 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         status_filter = self.request.query_params.get('status')
         if status_filter:
             qs = qs.filter(status=status_filter)
+        search = (self.request.query_params.get('search') or '').strip()
+        if search:
+            qs = qs.filter(
+                models.Q(device__name__icontains=search)
+                | models.Q(device__serial_number__icontains=search)
+                | models.Q(device__inventory_number__icontains=search)
+                | models.Q(employee__last_name__icontains=search)
+                | models.Q(employee__first_name__icontains=search)
+                | models.Q(employee__tab_number__icontains=search)
+            )
         return qs
 
     def create(self, request, *args, **kwargs):
@@ -789,6 +970,7 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         result.verified_at = timezone.now()
         result.verified_by = request.user
         result.save(update_fields=['status', 'verified_at', 'verified_by'])
+        _notify_self_audit(result, verified=True)
         return Response({'status': 'verified'})
     
     @action(detail=True, methods=['post'])
@@ -802,14 +984,22 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         result.verified_by = request.user
         result.rejection_reason = request.data.get('reason', '')
         result.save(update_fields=['status', 'verified_at', 'verified_by', 'rejection_reason'])
+        _notify_self_audit(result, verified=False)
         return Response({'status': 'rejected'})
 
 
+class LedgerItemsPagination(PageNumberPagination):
+    page_size = 50
+    page_size_query_param = 'page_size'
+    max_page_size = 200
+
+
 class AuditLedgerViewSet(viewsets.ModelViewSet):
-    """Ведомости: загрузка Excel (AUDITOR/ADMIN), парсинг позиций, шаблон, просмотр"""
-    queryset = AuditLedger.objects.select_related('commission', 'uploaded_by').annotate(
-        items_count_ann=Count('items', distinct=True)
-    )
+    """
+    Ведомость кампании: загрузка (ADMIN/AUDITOR), фоновый парсинг (Celery),
+    сверка со сканами кампании (недостача/излишки/не в базе), пагинация.
+    """
+    queryset = AuditLedger.objects.select_related('campaign', 'uploaded_by')
     serializer_class = AuditLedgerSerializer
     permission_classes = [IsAuthenticated]
 
@@ -820,23 +1010,21 @@ class AuditLedgerViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        commission_id = self.request.query_params.get('commission')
-        if commission_id:
-            qs = qs.filter(commission_id=commission_id)
+        campaign_id = self.request.query_params.get('campaign')
+        if campaign_id:
+            qs = qs.filter(campaign_id=campaign_id)
         return qs
 
     def create(self, request, *args, **kwargs):
-        """Загрузка ведомости: файл обязателен, позиции парсятся сразу."""
+        """Загрузка ведомости: файл обязателен, парсинг уходит в Celery."""
         if not request.FILES.get('file'):
             return Response({'error': 'Файл не передан'}, status=status.HTTP_400_BAD_REQUEST)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            ledger = serializer.save(uploaded_by=request.user)
-            report = parse_ledger_file(ledger)
-        data = self.get_serializer(ledger).data
-        data['parse_report'] = report
-        return Response(data, status=status.HTTP_201_CREATED)
+        ledger = serializer.save(uploaded_by=request.user)
+        from taskapp.tasks import parse_ledger_task
+        parse_ledger_task.delay(ledger.id)
+        return Response(self.get_serializer(ledger).data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=['get'])
     def ledger_template(self, request):
@@ -848,9 +1036,66 @@ class AuditLedgerViewSet(viewsets.ModelViewSet):
         response["Content-Disposition"] = 'attachment; filename="ledger_template.xlsx"'
         return response
 
+    def _scan_exists(self, ledger):
+        """Exists-подзапрос: позиция отсканирована в любой смене кампании."""
+        return AuditResult.objects.filter(
+            serial_number=models.OuterRef('serial_number'),
+            shift__commission__campaign=ledger.campaign,
+        ).exclude(status=AuditResult.Status.DELETED)
+
+    @action(detail=True, methods=['get'])
+    def summary(self, request, pk=None):
+        """Сводка сверки: всего/в базе/отсканировано/недостача/излишки."""
+        ledger = self.get_object()
+        total = ledger.items.count()
+        scanned = ledger.items.filter(models.Exists(self._scan_exists(ledger))).count()
+        not_in_db = ledger.items.filter(device__isnull=True).count()
+        item_exists = AuditLedgerItem.objects.filter(
+            ledger=ledger, serial_number=models.OuterRef('serial_number')
+        )
+        extra = AuditResult.objects.filter(
+            shift__commission__campaign=ledger.campaign,
+        ).exclude(status=AuditResult.Status.DELETED).exclude(models.Exists(item_exists)).count()
+        return Response({
+            'status': ledger.status,
+            'error': ledger.error,
+            'total': total,
+            'matched_in_db': ledger.matched_count,
+            'not_in_db': not_in_db,
+            'scanned': scanned,
+            'missing': total - scanned,
+            'extra': extra,
+        })
+
     @action(detail=True, methods=['get'])
     def items(self, request, pk=None):
-        """Позиции ведомости со связями с базой"""
+        """Позиции ведомости (пагинация 50/стр) с фильтрами сверки."""
         ledger = self.get_object()
-        items = ledger.items.select_related('device', 'employee')
-        return Response(AuditLedgerItemSerializer(items, many=True).data)
+        flt = request.query_params.get('filter', '')
+        paginator = LedgerItemsPagination()
+
+        if flt == 'extra':
+            # Излишки: сканы кампании, которых нет в ведомости
+            item_exists = AuditLedgerItem.objects.filter(
+                ledger=ledger, serial_number=models.OuterRef('serial_number')
+            )
+            qs = AuditResult.objects.filter(
+                shift__commission__campaign=ledger.campaign,
+            ).exclude(status=AuditResult.Status.DELETED).exclude(
+                models.Exists(item_exists)
+            ).select_related('device', 'scanned_by').order_by('scanned_at')
+            page = paginator.paginate_queryset(qs, request)
+            return paginator.get_paginated_response(AuditResultSerializer(page, many=True).data)
+
+        qs = ledger.items.select_related('device', 'employee').annotate(
+            scanned=models.Exists(self._scan_exists(ledger))
+        )
+        if flt == 'missing':
+            qs = qs.filter(scanned=False)
+        elif flt == 'scanned':
+            qs = qs.filter(scanned=True)
+        elif flt == 'not_in_db':
+            qs = qs.filter(device__isnull=True)
+        qs = qs.order_by('id')
+        page = paginator.paginate_queryset(qs, request)
+        return paginator.get_paginated_response(AuditLedgerItemSerializer(page, many=True).data)

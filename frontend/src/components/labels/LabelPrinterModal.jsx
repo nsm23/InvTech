@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { saveBlob } from '../../utils/download';
 
 const LabelPrinterModal = ({ devices, onClose }) => {
   const [selectedDevices, setSelectedDevices] = useState(
@@ -39,11 +40,7 @@ const LabelPrinterModal = ({ devices, onClose }) => {
     ].join('\n');
     
     // Скачиваем файл
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `labels_${new Date().toISOString().slice(0,10)}.csv`;
-    link.click();
+    saveBlob(new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' }), `labels_${new Date().toISOString().slice(0,10)}.csv`);
   };
 
   const printSingle = (device) => {
@@ -52,12 +49,8 @@ const LabelPrinterModal = ({ devices, onClose }) => {
       'SerialNumber,QR_Serial,InventoryNumber,QR_Inventory',
       `"${device.serial_number}","${device.serial_number}","${device.inventory_number || ''}","${device.inventory_number || ''}"`
     ].join('\n');
-    
-    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = `label_${device.serial_number}.csv`;
-    link.click();
+
+    saveBlob(new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' }), `label_${device.serial_number}.csv`);
   };
 
   return (

@@ -149,9 +149,10 @@ const ProfilePage = () => {
                     onChange={(e) => setOldPassword(e.target.value)} required />
                 </div>
                 <div className="form-group">
-                  <label>Новый пароль (12+ символов: большие, маленькие, цифры, спецсимволы)</label>
+                  <label>Новый пароль</label>
                   <input type="password" className="form-control" value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)} required minLength={12} />
+                    onChange={(e) => setNewPassword(e.target.value)} required minLength={12}
+                    placeholder="12+ символов: большие, маленькие, цифры, спецсимволы" />
                 </div>
                 <div className="form-group">
                   <label>Повторите новый пароль</label>

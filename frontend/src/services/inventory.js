@@ -1,4 +1,5 @@
 import client from '../api/client';
+import { saveBlob } from '../utils/download';
 
 // ==================== Кампании инвентаризации ====================
 
@@ -15,6 +16,31 @@ export async function startCampaign(payload) {
 export async function finishCampaign(id) {
   const { data } = await client.post(`/inventory/campaigns/${id}/finish/`);
   return data;
+}
+
+export async function exportCampaign(id) {
+  const response = await client.get(`/inventory/campaigns/${id}/export/`, { responseType: 'blob' });
+  saveBlob(new Blob([response.data]), `campaign_${id}_audit.xlsx`);
+}
+
+export async function exportReconciliation(id) {
+  const response = await client.get(`/inventory/campaigns/${id}/reconciliation/`, { responseType: 'blob' });
+  saveBlob(new Blob([response.data]), `reconciliation_${id}.xlsx`);
+}
+
+export async function getInventoryStats(campaignId, params = {}) {
+  const { data } = await client.get(`/inventory/campaigns/${campaignId}/stats/`, { params });
+  return data;
+}
+
+export async function getInventoryStatsUsers(campaignId, params = {}) {
+  const { data } = await client.get(`/inventory/campaigns/${campaignId}/stats_users/`, { params });
+  return data;
+}
+
+export async function exportInventoryStats(campaignId, params = {}) {
+  const response = await client.get(`/inventory/campaigns/${campaignId}/stats_export/`, { params, responseType: 'blob' });
+  saveBlob(new Blob([response.data]), `inventory_stats_${campaignId}.xlsx`);
 }
 
 export async function getCommissions(params = {}) {
@@ -81,13 +107,7 @@ export async function scanInShift(shiftId, serial) {
 
 export async function exportShift(shiftId) {
   const response = await client.get(`/inventory/shifts/${shiftId}/export/`, { responseType: 'blob' });
-  // Скачиваем файл
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `shift_${shiftId}.xlsx`;
-  link.click();
-  window.URL.revokeObjectURL(url);
+  saveBlob(new Blob([response.data]), `shift_${shiftId}.xlsx`);
 }
 
 // ==================== Массовая загрузка в комиссию ====================
@@ -107,12 +127,39 @@ export async function bulkUploadCommission(commissionId, { serials, file }) {
 
 export async function downloadCommissionTemplate(commissionId) {
   const response = await client.get(`/inventory/commissions/${commissionId}/scan_template/`, { responseType: 'blob' });
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'scan_template.xlsx';
-  link.click();
-  window.URL.revokeObjectURL(url);
+  saveBlob(new Blob([response.data]), 'scan_template.xlsx');
+}
+
+// ==================== Ведомость инвентаризации ====================
+
+export async function getLedgers(campaignId) {
+  const { data } = await client.get('/inventory/ledgers/', { params: { campaign: campaignId } });
+  return data;
+}
+
+export async function uploadLedger(campaignId, file) {
+  const formData = new FormData();
+  formData.append('campaign', campaignId);
+  formData.append('file', file);
+  const { data } = await client.post('/inventory/ledgers/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export async function getLedgerSummary(ledgerId) {
+  const { data } = await client.get(`/inventory/ledgers/${ledgerId}/summary/`);
+  return data;
+}
+
+export async function downloadLedgerTemplate() {
+  const response = await client.get('/inventory/ledgers/ledger_template/', { responseType: 'blob' });
+  saveBlob(new Blob([response.data]), 'ledger_template.xlsx');
+}
+
+export async function getLedgerItems(ledgerId, params = {}) {
+  const { data } = await client.get(`/inventory/ledgers/${ledgerId}/items/`, { params });
+  return data;
 }
 
 // ==================== Проверка самоинвентаризации ====================
@@ -129,38 +176,6 @@ export async function verifySelfAudit(id) {
 
 export async function rejectSelfAudit(id, reason) {
   const { data } = await client.post(`/inventory/self-audit-results/${id}/reject/`, { reason });
-  return data;
-}
-
-// ==================== Ведомость инвентаризации ====================
-
-export async function getLedgers(commissionId) {
-  const { data } = await client.get('/inventory/ledgers/', { params: { commission: commissionId } });
-  return data;
-}
-
-export async function uploadLedger(commissionId, file) {
-  const formData = new FormData();
-  formData.append('commission', commissionId);
-  formData.append('file', file);
-  const { data } = await client.post('/inventory/ledgers/', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return data;
-}
-
-export async function downloadLedgerTemplate() {
-  const response = await client.get('/inventory/ledgers/ledger_template/', { responseType: 'blob' });
-  const url = window.URL.createObjectURL(new Blob([response.data]));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'ledger_template.xlsx';
-  link.click();
-  window.URL.revokeObjectURL(url);
-}
-
-export async function getLedgerItems(ledgerId) {
-  const { data } = await client.get(`/inventory/ledgers/${ledgerId}/items/`);
   return data;
 }
 

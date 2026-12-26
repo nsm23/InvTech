@@ -6,6 +6,7 @@ import CommissionCard from '../components/inventory/CommissionCard';
 import ScanningPanel from '../components/inventory/ScanningPanel';
 import CampaignPanel from '../components/inventory/CampaignPanel';
 import ArchivePanel from '../components/inventory/ArchivePanel';
+import InventoryAnalyticsPanel from '../components/inventory/InventoryAnalyticsPanel';
 import SelfAuditLinksPanel from '../components/inventory/SelfAuditLinksPanel';
 import VerificationPanel from '../components/inventory/VerificationPanel';
 import Header from '../components/layout/Header';
@@ -155,11 +156,8 @@ const InventoryPage = () => {
 
           {activeTab === 'analytics' && (
             <div className="tab-panel">
-              <h2>📊 Аналитика</h2>
-              <p>Статистика по инвентаризации</p>
-              <div className="analytics-placeholder">
-                <p>Здесь будут графики и отчёты</p>
-              </div>
+              <h2>📊 Аналитика инвентаризации</h2>
+              <InventoryAnalyticsPanel />
             </div>
           )}
 

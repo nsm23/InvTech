@@ -400,6 +400,11 @@
   border-top: 1px dashed rgba(0, 51, 160, 0.15);
 }
 
+.profile-password-form .form-control::placeholder {
+  font-size: 0.72rem;
+  color: #b6bdc9;
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));

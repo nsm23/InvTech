@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { startSelfAudit, getSelfAuditSession, submitSelfAudit } from '../services/selfAudit';
 import '../styles/selfaudit.css';
 
+const MAX_PHOTO_MB = 5;
+
 const SelfAuditPage = () => {
   const { token } = useParams();
   const navigate = useNavigate();
@@ -81,6 +83,20 @@ const SelfAuditPage = () => {
             </button>
           </form>
           {error && <div className="alert alert-error">{error}</div>}
+
+          <div className="selfaudit-instructions">
+            <h2>📖 Как пройти самоинвентаризацию</h2>
+            <ol>
+              <li>🔢 Введите свой табельный номер и получите личную ссылку — она действует 24 часа.</li>
+              <li>📱 Откройте ссылку — увидите оборудование, которое числится за вами.</li>
+              <li>📷 Сфотографируйте каждое устройство: 2–3 фото до {MAX_PHOTO_MB} МБ — общий вид во включённом состоянии и чтобы был виден серийный номер.</li>
+              <li>✅ Нажмите «Учесть» — комиссия проверит фото и подтвердит наличие.</li>
+            </ol>
+            <p className="selfaudit-note">
+              Если комиссия отклонит фото — можно отправить заново. Фото хранятся 24 месяца.
+              Ссылку можно получить не чаще одного раза в сутки.
+            </p>
+          </div>
         </div>
       </div>
     );
@@ -118,6 +134,7 @@ const SelfAuditPage = () => {
 
 const DevicePhotoCard = ({ device, token, tabNumber, result, onSubmitted }) => {
   const [files, setFiles] = useState([]);
+  const [previewUrls, setPreviewUrls] = useState([]);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState(null);
@@ -127,9 +144,22 @@ const DevicePhotoCard = ({ device, token, tabNumber, result, onSubmitted }) => {
     setDone(result?.status === 'PENDING' || result?.status === 'VERIFIED');
   }, [result?.status]);
 
+  // Превью: object URL освобождаются при смене файлов / размонтировании
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setPreviewUrls(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+
   const handleFiles = (e) => {
     const selected = Array.from(e.target.files).slice(0, 3);
-    setFiles(selected);
+    const tooBig = selected.filter((f) => f.size > MAX_PHOTO_MB * 1024 * 1024);
+    if (tooBig.length) {
+      setError(`Фото больше ${MAX_PHOTO_MB} МБ: ${tooBig.map((f) => f.name).join(', ')}`);
+    } else {
+      setError(null);
+    }
+    setFiles(selected.filter((f) => f.size <= MAX_PHOTO_MB * 1024 * 1024));
   };
 
   const handleSubmit = async () => {
@@ -166,12 +196,12 @@ const DevicePhotoCard = ({ device, token, tabNumber, result, onSubmitted }) => {
       {!done && (
         <div className="selfaudit-photo-zone">
           <label className="photo-upload-label">
-            📷 Загрузить фото (2-3 шт)
+            📷 Загрузить фото (2–3 шт, до {MAX_PHOTO_MB} МБ)
             <input type="file" accept="image/*" multiple onChange={handleFiles} hidden />
           </label>
           <div className="photo-previews">
-            {files.map((f, i) => (
-              <img key={i} src={URL.createObjectURL(f)} alt={`фото ${i + 1}`} />
+            {previewUrls.map((url, i) => (
+              <img key={url} src={url} alt={`фото ${i + 1}`} />
             ))}
           </div>
           <div className="photo-count">Загружено: {files.length}/3 (минимум 2)</div>

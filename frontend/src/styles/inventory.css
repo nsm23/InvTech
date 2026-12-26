@@ -908,20 +908,31 @@ textarea.form-control {
 }
 
 /* ==================== Verification Panel ==================== */
+.verification-search {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 auto 1rem;
+  max-width: 1000px;
+}
+
+.verification-search .form-control {
+  flex: 1;
+}
+
 .verification-list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.6rem;
 }
 
 .verification-card {
   display: flex;
-  gap: 1.5rem;
-  align-items: flex-start;
-  padding: 1.5rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
   background: #fff;
   border: 1px solid var(--vtb-gray-border);
-  border-radius: 12px;
+  border-radius: 10px;
   flex-wrap: wrap;
 }
 
@@ -931,32 +942,34 @@ textarea.form-control {
 }
 
 .verification-info h3 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
   color: var(--vtb-blue);
 }
 
 .verification-info p {
-  margin: 0.25rem 0;
+  margin: 0.1rem 0;
+  font-size: 0.8rem;
   color: #666;
 }
 
 .rejection-reason {
   color: #dc3545;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
   font-style: italic;
 }
 
 .verification-photos {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.4rem;
   flex-wrap: wrap;
 }
 
 .verification-photos img {
-  width: 100px;
-  height: 100px;
+  width: 64px;
+  height: 64px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 2px solid var(--vtb-gray-border);
   cursor: pointer;
   transition: transform 0.2s;
@@ -974,10 +987,36 @@ textarea.form-control {
 }
 
 .photo-zoom {
-  max-width: 90vw;
-  max-height: 90vh;
+  height: 85vh;
+  max-width: 92vw;
+  object-fit: contain;
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.archive-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Аналитика инвентаризации: раскрывающиеся разрезы */
+.analytics-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.analytics-summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--vtb-blue);
+  padding: 0.25rem 0;
+}
+
+.analytics-card > .ledger-items-body {
+  margin-top: 0.75rem;
+  max-height: 400px;
 }
 
 /* ==================== Ведомость ==================== */
@@ -999,8 +1038,15 @@ textarea.form-control {
 }
 
 .ledger-items-body {
-  max-height: 60vh;
+  max-height: 70vh;
   overflow: auto;
+}
+
+.ledger-pagination {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 0.75rem;
 }
 
 .ledger-table {
