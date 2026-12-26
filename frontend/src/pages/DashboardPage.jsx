@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { searchDevices, getDeviceBySerial, getDeviceByTabNumber, getDeviceByArm, massSearchDevices } from '../services/devices';
 import DeviceCard from '../components/ui/DeviceCard';
@@ -7,6 +8,7 @@ import DeviceHistory from '../components/device/DeviceHistory';
 import MassSearchResults from '../components/search/MassSearchResults';
 import LabelPrinterModal from '../components/labels/LabelPrinterModal';
 import DashboardStats from '../components/dashboard/DashboardStats';
+import Header from '../components/layout/Header';
 import '../styles/dashboard.css';
 
 const DashboardPage = () => {
@@ -22,6 +24,12 @@ const DashboardPage = () => {
   const [error, setError] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
   const [showLabelPrinter, setShowLabelPrinter] = useState(false);
+  const [searchParams] = useSearchParams();
+
+  // ?print=1 — открытие печати наклеек из шапки других страниц
+  useEffect(() => {
+    if (searchParams.get('print')) setShowLabelPrinter(true);
+  }, [searchParams]);
 
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
@@ -123,70 +131,7 @@ const DashboardPage = () => {
 
   return (
     <div className="dashboard">
-      {/* Header */}
-      <header className="dashboard-header">
-        <div className="container-fluid">
-          <div className="row align-items-center">
-            <div className="col-12 col-md-auto">
-              <div className="header-left">
-                <h1 className="logo">УПП ДППСИС</h1>
-                <span className="subtitle d-none d-md-inline">Система учёта оборудования</span>
-              </div>
-            </div>
-            <div className="col-12 col-md d-none d-md-block">
-              <nav className="header-nav">
-                <a href="/dashboard" className="nav-link active">🏠 Главная</a>
-                <a href="/documents" className="nav-link">📄 Документы</a>
-                <a href="/dismissals" className="nav-link">👋 Увольнения</a>
-                <a href="/inventory" className="nav-link">📋 Инвентаризация</a>
-                <a href="/warehouse" className="nav-link">📦 Склад</a>
-                <a href="/analytics" className="nav-link">📊 Аналитика</a>
-                <button className="nav-link nav-link-button" onClick={() => setShowLabelPrinter(true)}>
-                  🏷️ Печать наклеек
-                </button>
-              </nav>
-            </div>
-            <div className="col-12 col-md-auto">
-              <div className="header-user">
-                {/* Уведомления */}
-                <button className="btn-icon" title="Уведомления">
-                  🔔
-                  <span className="badge-notification">3</span>
-                </button>
-                
-                {/* Профиль */}
-                <div className="user-profile">
-                  <div className="user-avatar">
-                    {user?.full_name?.charAt(0) || user?.username?.charAt(0) || '👤'}
-                  </div>
-                  <span className="user-name">{user?.full_name || user?.username}</span>
-                </div>
-                
-                <button className="btn-logout" onClick={logout}>
-                  <span className="d-none d-md-inline">Выход</span>
-                  <span className="d-md-none">🚪</span>
-                </button>
-              </div>
-            </div>
-          </div>
-          {/* Mobile menu */}
-          <div className="row d-md-none mt-2">
-            <div className="col-12">
-              <nav className="header-nav-mobile">
-                <a href="/dashboard" className="nav-link-mobile active">🏠 Главная</a>
-                <a href="/documents" className="nav-link-mobile">📄 Документы</a>
-                <a href="/dismissals" className="nav-link-mobile">👋 Увольнения</a>
-                <a href="/inventory" className="nav-link-mobile">📋 Инвентаризация</a>
-                <a href="/warehouse" className="nav-link-mobile">📦 Склад</a>
-                <a href="/analytics" className="nav-link-mobile">📊 Аналитика</a>
-                <button className="nav-link-mobile nav-link-mobile-button" onClick={() => setShowLabelPrinter(true)}>
-                  🏷️ Печать наклеек
-                </button>
-              </nav>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header active="dashboard" onPrintLabels={() => setShowLabelPrinter(true)} />
 
       {/* Dashboard Statistics */}
       <div className="container-fluid" style={{ padding: '1rem 2rem' }}>

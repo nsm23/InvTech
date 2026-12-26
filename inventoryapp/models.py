@@ -143,16 +143,18 @@ class InventoryCampaign(models.Model):
 
     def finish(self, user):
         """Завершить инвентаризацию: комиссии деактивируются, смены закрываются"""
-        self.status = self.Status.COMPLETED
-        self.completed_at = timezone.now()
-        self.completed_by = user
-        self.save(update_fields=["status", "completed_at", "completed_by"])
-        # Деактивируем комиссии и закрываем смены
-        for commission in self.commissions.all():
-            commission.is_active = False
-            commission.save(update_fields=["is_active"])
-            for shift in commission.shifts.exclude(status=Shift.Status.CLOSED):
-                shift.close()
+        from django.db import transaction
+        with transaction.atomic():
+            self.status = self.Status.COMPLETED
+            self.completed_at = timezone.now()
+            self.completed_by = user
+            self.save(update_fields=["status", "completed_at", "completed_by"])
+            # Деактивируем комиссии и закрываем смены
+            for commission in self.commissions.all():
+                commission.is_active = False
+                commission.save(update_fields=["is_active"])
+                for shift in commission.shifts.exclude(status=Shift.Status.CLOSED):
+                    shift.close()
 
 
 # =============================================================================

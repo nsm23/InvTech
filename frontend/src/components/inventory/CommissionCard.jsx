@@ -1,12 +1,57 @@
 import React, { useState } from 'react';
 import BulkUploadModal from './BulkUploadModal';
-import { updateCommission } from '../../services/inventory';
+import {
+  updateCommission, getLedgers, uploadLedger, downloadLedgerTemplate, getLedgerItems,
+} from '../../services/inventory';
 import { lookupUser } from '../../services/users';
 
 const CommissionCard = ({ commission, onEdit, canEdit = false }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
+  const [showLedger, setShowLedger] = useState(false);
+  const [ledgers, setLedgers] = useState([]);
+  const [ledgerItems, setLedgerItems] = useState(null);
+  const [ledgerError, setLedgerError] = useState(null);
+  const [uploading, setUploading] = useState(false);
+
+  const loadLedgers = async () => {
+    try {
+      setLedgers(await getLedgers(commission.id));
+    } catch {
+      setLedgers([]);
+    }
+  };
+
+  const toggleLedger = () => {
+    const next = !showLedger;
+    setShowLedger(next);
+    if (next) loadLedgers();
+  };
+
+  const handleLedgerUpload = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploading(true);
+    setLedgerError(null);
+    try {
+      await uploadLedger(commission.id, file);
+      loadLedgers();
+    } catch (err) {
+      setLedgerError(err.response?.data?.error || 'Ошибка загрузки ведомости');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const openItems = async (ledgerId) => {
+    try {
+      setLedgerItems(await getLedgerItems(ledgerId));
+    } catch {
+      setLedgerItems([]);
+    }
+  };
 
   return (
     <>
@@ -26,6 +71,12 @@ const CommissionCard = ({ commission, onEdit, canEdit = false }) => {
               onClick={() => setIsExpanded(!isExpanded)}
             >
               {isExpanded ? '🔼 Свернуть' : '🔽 Состав'}
+            </button>
+            <button
+              className="btn btn-small btn-secondary"
+              onClick={toggleLedger}
+            >
+              {showLedger ? '🔼 Ведомость' : '📊 Ведомость'}
             </button>
             {canEdit && (
               <>
@@ -64,6 +115,40 @@ const CommissionCard = ({ commission, onEdit, canEdit = false }) => {
             )}
           </div>
         )}
+
+        {showLedger && (
+          <div className="commission-members">
+            <h4>📊 Ведомость инвентаризации:</h4>
+            <div className="ledger-actions">
+              <button className="btn btn-small btn-secondary" onClick={() => downloadLedgerTemplate()}>
+                📥 Шаблон ведомости
+              </button>
+              {canEdit && (
+                <label className="btn btn-small btn-success ledger-upload-label">
+                  {uploading ? '⏳ Загрузка...' : '📤 Загрузить ведомость'}
+                  <input type="file" accept=".xlsx,.xls" hidden onChange={handleLedgerUpload} disabled={uploading} />
+                </label>
+              )}
+            </div>
+            {ledgerError && <div className="alert alert-error">{ledgerError}</div>}
+            {ledgers.length > 0 ? (
+              <ul className="members-list">
+                {ledgers.map((l) => (
+                  <li key={l.id}>
+                    <span className="member-name">
+                      📄 {new Date(l.uploaded_at).toLocaleDateString('ru-RU')} — позиций: {l.items_count}
+                    </span>
+                    <button className="btn btn-small btn-secondary" onClick={() => openItems(l.id)}>
+                      👁 Позиции
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="no-members">Ведомость не загружена</p>
+            )}
+          </div>
+        )}
       </div>
 
       {showBulkModal && (
@@ -84,7 +169,51 @@ const CommissionCard = ({ commission, onEdit, canEdit = false }) => {
           }}
         />
       )}
+
+      {ledgerItems && (
+        <LedgerItemsModal items={ledgerItems} onClose={() => setLedgerItems(null)} />
+      )}
     </>
+  );
+};
+
+const LedgerItemsModal = ({ items, onClose }) => {
+  const matched = items.filter((i) => i.matched).length;
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>📊 Позиции ведомости ({items.length}, найдено в базе: {matched})</h2>
+          <button className="btn-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body ledger-items-body">
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Наименование</th>
+                <th>Серийный</th>
+                <th>Инвентарный</th>
+                <th>МОЛ</th>
+                <th>Пользователь</th>
+                <th>В базе</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.device_name}</td>
+                  <td>{i.serial_number}</td>
+                  <td>{i.inventory_number}</td>
+                  <td>{i.mol_name}</td>
+                  <td>{i.employee_name}{i.employee_tab ? ` (${i.employee_tab})` : ''}</td>
+                  <td>{i.matched ? '✅' : '❌'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   );
 };
 

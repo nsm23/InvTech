@@ -979,3 +979,46 @@ textarea.form-control {
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0,0,0,0.5);
 }
+
+/* ==================== Ведомость ==================== */
+.ledger-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ledger-upload-label {
+  cursor: pointer;
+  margin: 0;
+}
+
+.modal-wide {
+  max-width: 900px;
+  width: 95vw;
+}
+
+.ledger-items-body {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.ledger-table th,
+.ledger-table td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--vtb-gray-border);
+  text-align: left;
+}
+
+.ledger-table th {
+  background: var(--vtb-gray-bg);
+  color: var(--vtb-blue);
+  position: sticky;
+  top: 0;
+}

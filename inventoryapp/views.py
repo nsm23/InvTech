@@ -1,4 +1,5 @@
-from django.db import models
+from django.db import models, transaction
+from django.db.models import Count
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import viewsets, status
@@ -9,147 +10,25 @@ from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser
 
 from devices.permissions import IsAdminOrMOL
-from devices.serializers import DeviceListSerializer
-from .permissions import IsAuditorOrAdmin, IsVerifierOrAbove
+from .permissions import IsAuditorOrAdmin
 from .models import (
-    InventorySession, InventoryItem, InventoryStatus,
     InventoryCampaign,
     Commission, Shift, AuditResult,
     SelfAuditLink, SelfAuditResult,
-    AuditLedger, AuditLedgerItem,
+    AuditLedger,
 )
 from .serializers import (
-    InventorySessionSerializer, InventoryItemSerializer,
     InventoryCampaignSerializer,
     CommissionSerializer, ShiftSerializer, AuditResultSerializer,
     SelfAuditLinkSerializer, SelfAuditResultSerializer,
-    AuditLedgerSerializer,
+    AuditLedgerSerializer, AuditLedgerItemSerializer,
 )
 from .services import (
-    scan_session,
-    session_stats,
-    unscanned_devices,
-    export_session_xlsx,
     import_devices_from_excel,
+    create_scan_result,
+    parse_ledger_file,
+    build_ledger_template,
 )
-
-
-class InventorySessionViewSet(viewsets.ModelViewSet):
-    """
-    Инвентаризации: создание сессии, скан, завершение, результаты, экспорт.
-    """
-
-    queryset = InventorySession.objects.select_related("started_by")
-    lookup_field = "id"
-    permission_classes = [IsAuthenticated]
-
-    def get_serializer_class(self):
-        return InventorySessionSerializer
-
-    def get_permissions(self):
-        if self.action in ("create", "destroy", "finish", "scan"):
-            return [IsAuthenticated(), IsAdminOrMOL()]
-        return [IsAuthenticated()]
-
-    def perform_create(self, serializer):
-        serializer.save(started_by=self.request.user)
-
-    def _active_session(self):
-        session = self.get_object()
-        if session.status != InventoryStatus.ACTIVE:
-            return None, Response(
-                {"error": "Инвентаризация уже завершена"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        return session, None
-
-    # ==================== СКАН ====================
-
-    @action(detail=True, methods=["post"])
-    def scan(self, request, id=None):
-        """Ввод серийного номера со сканера."""
-        session, error = self._active_session()
-        if error:
-            return error
-
-        serial = request.data.get("serial")
-        try:
-            result = scan_session(session, serial)
-        except ValueError as exc:
-            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-        result["counts"] = session_stats(session)
-        return Response(result)
-
-    # ==================== ЗАВЕРШЕНИЕ ====================
-
-    @action(detail=True, methods=["post"])
-    def finish(self, request, id=None):
-        """Завершить инвентаризацию."""
-        session, error = self._active_session()
-        if error:
-            return error
-
-        session.status = InventoryStatus.FINISHED
-        session.finished_at = timezone.now()
-        session.save(update_fields=["status", "finished_at"])
-
-        return Response(
-            {
-                "id": session.id,
-                "name": session.name,
-                "status": session.status,
-                "finished_at": session.finished_at,
-                "counts": session_stats(session),
-            }
-        )
-
-    # ==================== РЕЗУЛЬТАТЫ ====================
-
-    @action(detail=True, methods=["get"])
-    def results(self, request, id=None):
-        """Три панели: зелёные (в базе), жёлтые (не в базе), красные (не найдены)."""
-        session = self.get_object()
-
-        green_qs = InventoryItem.objects.filter(
-            session=session, found_in_db=True
-        ).select_related("device__mol", "device__location")
-        yellow_qs = InventoryItem.objects.filter(session=session, found_in_db=False)
-        red_qs = unscanned_devices(session)
-
-        return Response(
-            {
-                "session": InventorySessionSerializer(session).data,
-                "counts": session_stats(session),
-                "green": {
-                    "items": InventoryItemSerializer(green_qs, many=True).data,
-                },
-                "yellow": {
-                    "items": InventoryItemSerializer(yellow_qs, many=True).data,
-                },
-                "red": {
-                    "devices": DeviceListSerializer(red_qs, many=True).data,
-                },
-            }
-        )
-
-    # ==================== ЭКСПОРТ ====================
-
-    @action(detail=True, methods=["get"])
-    def export(self, request, id=None):
-        """Экспорт отчёта инвентаризации в .xlsx."""
-        session = self.get_object()
-        data = export_session_xlsx(session)
-        filename = f"inventory_{session.id}_{timezone.now():%Y-%m-%d}.xlsx"
-        response = HttpResponse(
-            data,
-            content_type=(
-                "application/vnd.openxmlformats-officedocument."
-                "spreadsheetml.sheet"
-            ),
-        )
-        response["Content-Disposition"] = f'attachment; filename="{filename}"'
-        return response
 
 
 class DeviceImportView(APIView):
@@ -200,7 +79,7 @@ def _build_scan_template():
 
 class InventoryCampaignViewSet(viewsets.ModelViewSet):
     """Кампании инвентаризации: начать (даты), список, завершить → архив"""
-    queryset = InventoryCampaign.objects.all()
+    queryset = InventoryCampaign.objects.annotate(commissions_count_ann=Count('commissions'))
     serializer_class = InventoryCampaignSerializer
     permission_classes = [IsAuthenticated]
 
@@ -236,7 +115,9 @@ class InventoryCampaignViewSet(viewsets.ModelViewSet):
 
 class CommissionViewSet(viewsets.ModelViewSet):
     """ViewSet для управления комиссиями"""
-    queryset = Commission.objects.select_related('chairman', 'created_by').prefetch_related('members')
+    queryset = Commission.objects.select_related('chairman', 'created_by').prefetch_related('members').annotate(
+        members_count_ann=Count('members', distinct=True)
+    )
     serializer_class = CommissionSerializer
     permission_classes = [IsAuthenticated]
 
@@ -341,40 +222,18 @@ class CommissionViewSet(viewsets.ModelViewSet):
         if len(rows_data) > 1000:
             return Response({'error': 'Максимум 1000 строк за раз'}, status=status.HTTP_400_BAD_REQUEST)
 
-        shift = self._get_or_create_shift(commission, request.user)
-
-        from devices.models import Device
         created, found = 0, 0
-        for serial, inventory, name, mol, user in rows_data:
-            # Поиск: сначала по серийнику, потом по инвентарному
-            device = None
-            if serial:
-                device = Device.objects.filter(serial_number__iexact=serial).first()
-            if not device and inventory:
-                device = Device.objects.filter(inventory_number__iexact=inventory).first()
-
-            key_serial = serial or (device.serial_number if device else inventory)
-            duplicate = AuditResult.objects.filter(
-                shift__commission=commission, serial_number__iexact=key_serial,
-            ).exclude(status=AuditResult.Status.DELETED).first()
-            AuditResult.objects.create(
-                shift=shift,
-                scanned_by=request.user,
-                serial_number=key_serial,
-                inventory_number=inventory or (device.inventory_number if device else ''),
-                device=device,
-                location=shift.location,
-                status=AuditResult.Status.VERIFIED if device else AuditResult.Status.UNVERIFIED,
-                is_duplicate=duplicate is not None,
-                duplicate_of=duplicate,
-                scan_source=source,
-                declared_name=name,
-                declared_mol=mol,
-                declared_user=user,
-            )
-            created += 1
-            if device:
-                found += 1
+        with transaction.atomic():
+            shift = self._get_or_create_shift(commission, request.user)
+            for serial, inventory, name, mol, user in rows_data:
+                result = create_scan_result(
+                    shift, request.user, serial, source,
+                    inventory_number=inventory,
+                    declared_name=name, declared_mol=mol, declared_user=user,
+                )
+                created += 1
+                if result.device:
+                    found += 1
 
         return Response({
             'shift_id': shift.id,
@@ -387,7 +246,9 @@ class CommissionViewSet(viewsets.ModelViewSet):
 
 class ShiftViewSet(viewsets.ModelViewSet):
     """ViewSet для управления сменами"""
-    queryset = Shift.objects.select_related('commission', 'opened_by')
+    queryset = Shift.objects.select_related('commission', 'opened_by').annotate(
+        scan_count_ann=Count('audit_results')
+    )
     serializer_class = ShiftSerializer
     permission_classes = [IsAuthenticated]
 
@@ -643,28 +504,9 @@ class ShiftViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Ищем устройство в базе
-        from devices.models import Device
-        device = Device.objects.filter(serial_number__iexact=serial).first()
-        
-        # Проверяем дубликаты в этой смене (не удалённые)
-        duplicate = AuditResult.objects.filter(
-            shift=shift,
-            serial_number__iexact=serial,
-        ).exclude(status=AuditResult.Status.DELETED).first()
-        
-        # Создаём результат
-        result = AuditResult.objects.create(
-            shift=shift,
-            scanned_by=request.user,
-            serial_number=serial,
-            inventory_number=device.inventory_number if device else '',
-            device=device,
-            location=shift.location,
-            status=AuditResult.Status.VERIFIED if device else AuditResult.Status.UNVERIFIED,
-            is_duplicate=duplicate is not None,
-            duplicate_of=duplicate,
-        )
+        result = create_scan_result(shift, request.user, serial)
+        device = result.device
+        duplicate = result.duplicate_of
         
         response_data = {
             'result': AuditResultSerializer(result).data,
@@ -701,26 +543,6 @@ class ShiftViewSet(viewsets.ModelViewSet):
             or shift.commission.chairman_id == user.id
         )
 
-    def _create_scan(self, shift, serial, user, source):
-        """Создать результат скана (общая логика для сканера/массива/Excel)"""
-        from devices.models import Device
-        device = Device.objects.filter(serial_number__iexact=serial).first()
-        duplicate = AuditResult.objects.filter(
-            shift=shift, serial_number__iexact=serial,
-        ).exclude(status=AuditResult.Status.DELETED).first()
-        return AuditResult.objects.create(
-            shift=shift,
-            scanned_by=user,
-            serial_number=serial,
-            inventory_number=device.inventory_number if device else '',
-            device=device,
-            location=shift.location,
-            status=AuditResult.Status.VERIFIED if device else AuditResult.Status.UNVERIFIED,
-            is_duplicate=duplicate is not None,
-            duplicate_of=duplicate,
-            scan_source=source,
-        )
-
     @action(detail=True, methods=['post'])
     def bulk_scan(self, request, pk=None):
         """
@@ -743,14 +565,15 @@ class ShiftViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Максимум 500 серийников за раз'}, status=status.HTTP_400_BAD_REQUEST)
 
         created, found = 0, 0
-        for raw in serials:
-            serial = str(raw).strip()
-            if not serial:
-                continue
-            result = self._create_scan(shift, serial, request.user, AuditResult.Source.BULK)
-            created += 1
-            if result.device:
-                found += 1
+        with transaction.atomic():
+            for raw in serials:
+                serial = str(raw).strip()
+                if not serial:
+                    continue
+                result = create_scan_result(shift, request.user, serial, AuditResult.Source.BULK)
+                created += 1
+                if result.device:
+                    found += 1
 
         return Response({
             'created': created,
@@ -814,15 +637,16 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
         ws = wb.active
         created, found, skipped = 0, 0, 0
-        for row in ws.iter_rows(min_row=2, max_col=1, values_only=True):
-            serial = str(row[0]).strip() if row[0] else ''
-            if not serial:
-                skipped += 1
-                continue
-            result = self._create_scan(shift, serial, request.user, AuditResult.Source.EXCEL)
-            created += 1
-            if result.device:
-                found += 1
+        with transaction.atomic():
+            for row in ws.iter_rows(min_row=2, max_col=1, values_only=True):
+                serial = str(row[0]).strip() if row[0] else ''
+                if not serial:
+                    skipped += 1
+                    continue
+                result = create_scan_result(shift, request.user, serial, AuditResult.Source.EXCEL)
+                created += 1
+                if result.device:
+                    found += 1
 
         return Response({
             'created': created,
@@ -883,6 +707,9 @@ class AuditResultViewSet(viewsets.ModelViewSet):
         """Мягкое удаление — причина обязательна, удаляет только тот кто сканировал"""
         result = self.get_object()
 
+        if result.status == AuditResult.Status.DELETED:
+            return Response({'error': 'Скан уже удалён'}, status=status.HTTP_400_BAD_REQUEST)
+
         # Удалять может только тот кто сканировал
         if result.scanned_by != request.user:
             return Response(
@@ -917,7 +744,7 @@ class SelfAuditLinkViewSet(viewsets.ReadOnlyModelViewSet):
 
 class SelfAuditResultViewSet(viewsets.ModelViewSet):
     """ViewSet для результатов самоинвентаризации"""
-    queryset = SelfAuditResult.objects.select_related('link', 'employee', 'device', 'verified_by')
+    queryset = SelfAuditResult.objects.select_related('link', 'employee', 'device', 'verified_by').prefetch_related('photos')
     serializer_class = SelfAuditResultSerializer
     permission_classes = [IsAuthenticated]
 
@@ -979,10 +806,51 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
 
 
 class AuditLedgerViewSet(viewsets.ModelViewSet):
-    """ViewSet для ведомостей"""
-    queryset = AuditLedger.objects.select_related('commission', 'uploaded_by')
+    """Ведомости: загрузка Excel (AUDITOR/ADMIN), парсинг позиций, шаблон, просмотр"""
+    queryset = AuditLedger.objects.select_related('commission', 'uploaded_by').annotate(
+        items_count_ann=Count('items', distinct=True)
+    )
     serializer_class = AuditLedgerSerializer
     permission_classes = [IsAuthenticated]
-    
-    def perform_create(self, serializer):
-        serializer.save(uploaded_by=self.request.user)
+
+    def get_permissions(self):
+        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+            return [IsAuthenticated(), IsAuditorOrAdmin()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        commission_id = self.request.query_params.get('commission')
+        if commission_id:
+            qs = qs.filter(commission_id=commission_id)
+        return qs
+
+    def create(self, request, *args, **kwargs):
+        """Загрузка ведомости: файл обязателен, позиции парсятся сразу."""
+        if not request.FILES.get('file'):
+            return Response({'error': 'Файл не передан'}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            ledger = serializer.save(uploaded_by=request.user)
+            report = parse_ledger_file(ledger)
+        data = self.get_serializer(ledger).data
+        data['parse_report'] = report
+        return Response(data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['get'])
+    def ledger_template(self, request):
+        """Шаблон ведомости: наименование, серийник, инвентарный, МОЛ, пользователь, таб. номер"""
+        response = HttpResponse(
+            build_ledger_template(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = 'attachment; filename="ledger_template.xlsx"'
+        return response
+
+    @action(detail=True, methods=['get'])
+    def items(self, request, pk=None):
+        """Позиции ведомости со связями с базой"""
+        ledger = self.get_object()
+        items = ledger.items.select_related('device', 'employee')
+        return Response(AuditLedgerItemSerializer(items, many=True).data)

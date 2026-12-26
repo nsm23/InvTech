@@ -21,10 +21,50 @@ class UserViewSet(viewsets.GenericViewSet):
     queryset = User.objects.all()
 
     def get_permissions(self):
-        if self.action in ("me", "lookup"):
+        if self.action in ("me", "lookup", "change_password", "my_stats"):
             return [permissions.IsAuthenticated()]
         # Всё остальное (чужой профиль по табельному номеру) — только админ
         return [permissions.IsAdminUser()]
+
+    @action(detail=False, methods=["post"])
+    def change_password(self, request):
+        """Смена своего пароля: текущий + новый + подтверждение."""
+        from django.utils import timezone
+
+        old = request.data.get("old_password", "")
+        new = request.data.get("new_password", "")
+        confirm = request.data.get("confirm_password", "")
+
+        if not request.user.check_password(old):
+            return Response({"error": "Текущий пароль неверный"}, status=400)
+        from .models import password_strength_error
+        strength_error = password_strength_error(new)
+        if strength_error:
+            return Response({"error": strength_error}, status=400)
+        if new != confirm:
+            return Response({"error": "Пароли не совпадают"}, status=400)
+        if new == old:
+            return Response({"error": "Новый пароль должен отличаться от текущего"}, status=400)
+
+        request.user.set_password(new)
+        request.user.password_changed_at = timezone.now()
+        request.user.save(update_fields=["password", "password_changed_at"])
+        return Response({"status": "password changed"})
+
+    @action(detail=False, methods=["get"])
+    def my_stats(self, request):
+        """Сводка по текущему пользователю для страницы профиля."""
+        from devices.models import Device
+        from docapp.models import Document, DocumentSigner
+
+        user = request.user
+        return Response({
+            "devices_mol": Device.objects.filter(mol=user, is_active=True).count(),
+            "devices_assigned": Device.objects.filter(assigned_to__user=user, is_active=True).count(),
+            "documents_created": Document.objects.filter(created_by=user).count(),
+            "documents_signed": DocumentSigner.objects.filter(user=user, signed_at__isnull=False).count(),
+            "documents_pending": DocumentSigner.objects.filter(user=user, signed_at__isnull=True).count(),
+        })
 
     @action(detail=False, methods=["get"])
     def lookup(self, request):

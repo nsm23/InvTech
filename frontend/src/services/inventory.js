@@ -132,6 +132,38 @@ export async function rejectSelfAudit(id, reason) {
   return data;
 }
 
+// ==================== Ведомость инвентаризации ====================
+
+export async function getLedgers(commissionId) {
+  const { data } = await client.get('/inventory/ledgers/', { params: { commission: commissionId } });
+  return data;
+}
+
+export async function uploadLedger(commissionId, file) {
+  const formData = new FormData();
+  formData.append('commission', commissionId);
+  formData.append('file', file);
+  const { data } = await client.post('/inventory/ledgers/', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export async function downloadLedgerTemplate() {
+  const response = await client.get('/inventory/ledgers/ledger_template/', { responseType: 'blob' });
+  const url = window.URL.createObjectURL(new Blob([response.data]));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'ledger_template.xlsx';
+  link.click();
+  window.URL.revokeObjectURL(url);
+}
+
+export async function getLedgerItems(ledgerId) {
+  const { data } = await client.get(`/inventory/ledgers/${ledgerId}/items/`);
+  return data;
+}
+
 // ==================== Результаты сканирования ====================
 
 export async function getAuditResults(params = {}) {

@@ -165,6 +165,280 @@
   font-size: 0.95rem;
 }
 
+/* Ромашка ролей: распускается при наведении на аватарку */
+.user-avatar-link {
+  position: relative;
+}
+
+.role-flower {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  z-index: 80;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s, visibility 0.2s;
+}
+
+.user-avatar-link:hover .role-flower {
+  opacity: 1;
+  visibility: visible;
+}
+
+.flower-center {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #ffd54f;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+
+.flower-petal {
+  position: absolute;
+  left: -42px;
+  top: -15px;
+  width: 84px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(var(--a)) translateY(-16px) rotate(calc(-1 * var(--a))) scale(0.4);
+  transition: transform 0.25s ease;
+}
+
+.user-avatar-link:hover .flower-petal {
+  transform: rotate(var(--a)) translateY(-52px) rotate(calc(-1 * var(--a))) scale(1);
+}
+
+/* Карточка-шапка профиля: аватар + имя + роли */
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.profile-identity .profile-avatar {
+  width: 64px;
+  height: 64px;
+  font-size: 1.8rem;
+}
+
+.profile-identity-text {
+  flex: 1;
+  min-width: 220px;
+}
+
+.profile-identity .profile-roles {
+  margin-top: 0.6rem;
+}
+
+/* Клик по аватарке → профиль */
+.user-avatar-link {
+  display: block;
+  border-radius: 50%;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.user-avatar-link:hover {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.3);
+}
+
+/* ==================== Страница профиля ==================== */
+.profile-container {
+  padding: 2rem 1rem;
+  max-width: 1100px;
+}
+
+.page-title {
+  color: var(--vtb-blue);
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+}
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1.5rem;
+}
+
+.profile-card {
+  background: var(--vtb-white);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 4px 20px rgba(0, 51, 160, 0.08);
+  border: 1px solid rgba(0, 51, 160, 0.08);
+}
+
+.profile-card h2 {
+  font-size: 1.1rem;
+  color: var(--vtb-blue);
+  margin-bottom: 1rem;
+}
+
+.profile-section-gap {
+  margin-top: 1.75rem;
+}
+
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.profile-avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 1.5rem;
+}
+
+.profile-name {
+  font-weight: 700;
+  font-size: 1.1rem;
+  margin: 0;
+  color: #222;
+}
+
+.profile-sub {
+  color: #888;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.profile-fields {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.profile-fields li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px dashed rgba(0, 51, 160, 0.12);
+  font-size: 0.9rem;
+}
+
+.profile-fields li:last-child {
+  border-bottom: none;
+}
+
+.profile-fields span {
+  color: #777;
+}
+
+.profile-fields strong {
+  color: #222;
+  text-align: right;
+  word-break: break-word;
+}
+
+.profile-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.profile-role-pill {
+  background: linear-gradient(135deg, var(--vtb-blue) 0%, var(--vtb-lightblue) 100%);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.9rem;
+  border-radius: 20px;
+}
+
+.password-age {
+  font-size: 0.85rem;
+  color: #666;
+  margin-bottom: 1rem;
+}
+
+.password-age.warn {
+  color: var(--vtb-red);
+  font-weight: 600;
+}
+
+.password-age.ok {
+  color: #1d8348;
+  font-weight: 600;
+  margin-top: 0.75rem;
+}
+
+.profile-card-wide {
+  grid-column: 1 / -1;
+}
+
+.profile-password-btn {
+  margin-top: 1rem;
+}
+
+.profile-password-form {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed rgba(0, 51, 160, 0.15);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+}
+
+.stat-tile {
+  background: var(--vtb-gray-bg);
+  border: 1px solid rgba(0, 51, 160, 0.08);
+  border-radius: 12px;
+  padding: 1rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.stat-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 51, 160, 0.12);
+}
+
+.stat-icon {
+  font-size: 1.3rem;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--vtb-blue);
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  color: #777;
+}
+
 /* Кнопка выхода */
 .btn-logout {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);

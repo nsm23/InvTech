@@ -363,3 +363,116 @@ def import_devices_from_excel(uploaded_stream):
             report["errors"].append(f"Строка {row_idx} ({serial}): {exc}")
 
     return report
+
+
+# ============================ СКАН (единая точка) ============================
+
+
+def create_scan_result(shift, user, serial, source=None,
+                       inventory_number='', declared_name='', declared_mol='', declared_user=''):
+    """
+    Единая точка создания результата скана (сканер / массив / Excel).
+    Дубликат ищется в рамках комиссии; duplicate_of указывает на оригинал.
+    """
+    from .models import AuditResult
+    if source is None:
+        source = AuditResult.Source.SCANNER
+    serial = (serial or '').strip()
+    inventory_number = (inventory_number or '').strip()
+
+    device = None
+    if serial:
+        device = Device.objects.filter(serial_number__iexact=serial).first()
+    if not device and inventory_number:
+        device = Device.objects.filter(inventory_number__iexact=inventory_number).first()
+    key_serial = serial or (device.serial_number if device else inventory_number)
+
+    duplicate = AuditResult.objects.filter(
+        shift__commission=shift.commission,
+        serial_number__iexact=key_serial,
+    ).exclude(status=AuditResult.Status.DELETED).order_by('scanned_at').first()
+
+    return AuditResult.objects.create(
+        shift=shift,
+        scanned_by=user,
+        serial_number=key_serial,
+        inventory_number=inventory_number or (device.inventory_number if device else ''),
+        device=device,
+        location=shift.location,
+        status=AuditResult.Status.VERIFIED if device else AuditResult.Status.UNVERIFIED,
+        is_duplicate=duplicate is not None,
+        duplicate_of=(duplicate.duplicate_of or duplicate) if duplicate else None,
+        scan_source=source,
+        declared_name=declared_name,
+        declared_mol=declared_mol,
+        declared_user=declared_user,
+    )
+
+
+# ============================ ВЕДОМОСТЬ ============================
+
+LEDGER_HEADERS = [
+    "Наименование", "Серийный номер", "Инвентарный номер",
+    "МОЛ", "Пользователь", "Таб. номер",
+]
+
+
+def build_ledger_template():
+    """Шаблон ведомости: 6 колонок + примеры."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Ведомость"
+    ws.append(LEDGER_HEADERS)
+    for cell in ws[1]:
+        cell.font = Font(bold=True, color="FFFFFF")
+        cell.fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+    for col, width in zip('ABCDEF', [35, 25, 25, 30, 30, 12]):
+        ws.column_dimensions[col].width = width
+    ws.append(["Ноутбук Lenovo ThinkPad", "SN-12345", "INV-001", "Иванов И.И.", "Петров П.П.", "00000123"])
+    ws.append(["Монитор Dell 24", "SN-67890", "", "Иванов И.И.", "", ""])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def parse_ledger_file(ledger):
+    """
+    Парсит Excel ведомости (6 колонок) в AuditLedgerItem.
+    Связывает позиции с Device (серийник/инвентарный) и Employee (табельный).
+    Возвращает отчёт: {items, matched, not_matched}.
+    """
+    from staffapp.models import Employee
+    from .models import AuditLedgerItem
+
+    wb = load_workbook(ledger.file, data_only=True)
+    ws = wb.active
+    created, matched = 0, 0
+    for row in ws.iter_rows(min_row=2, max_col=6, values_only=True):
+        vals = [str(v).strip() if v is not None else '' for v in row]
+        vals += [''] * (6 - len(vals))
+        name, serial, inventory, mol, employee_name, tab = vals[:6]
+        if not serial and not inventory and not name:
+            continue
+
+        device = None
+        if serial:
+            device = Device.objects.filter(serial_number__iexact=serial).first()
+        if not device and inventory:
+            device = Device.objects.filter(inventory_number__iexact=inventory).first()
+        employee = Employee.objects.filter(tab_number=tab).first() if tab else None
+
+        AuditLedgerItem.objects.create(
+            ledger=ledger,
+            device_name=name,
+            serial_number=serial,
+            inventory_number=inventory,
+            mol_name=mol,
+            employee_name=employee_name,
+            employee_tab=tab,
+            device=device,
+            employee=employee,
+        )
+        created += 1
+        if device:
+            matched += 1
+    return {'items': created, 'matched': matched, 'not_matched': created - matched}

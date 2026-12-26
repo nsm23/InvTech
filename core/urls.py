@@ -29,7 +29,7 @@ from notificationapp.views import NotificationViewSet, NotificationSettingsViewS
 from dismissals.views import DismissalViewSet, create_from_email
 from locationapp.views import LocationViewSet
 from inventoryapp.views import (
-    InventorySessionViewSet, DeviceImportView,
+    DeviceImportView,
     InventoryCampaignViewSet,
     CommissionViewSet, ShiftViewSet, AuditResultViewSet,
     SelfAuditLinkViewSet, SelfAuditResultViewSet, AuditLedgerViewSet,

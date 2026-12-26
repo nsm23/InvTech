@@ -1,12 +1,10 @@
 from rest_framework import serializers
 from .models import (
-    InventorySession, InventoryItem,
     InventoryCampaign,
     Commission, Shift, AuditResult,
     SelfAuditLink, SelfAuditResult, SelfAuditPhoto,
     AuditLedger, AuditLedgerItem,
 )
-from .services import session_stats
 
 
 class InventoryCampaignSerializer(serializers.ModelSerializer):
@@ -24,70 +22,8 @@ class InventoryCampaignSerializer(serializers.ModelSerializer):
         read_only_fields = ['created_by', 'created_at', 'completed_at', 'completed_by', 'status']
 
     def get_commissions_count(self, obj):
-        return obj.commissions.count()
-
-
-class InventorySessionSerializer(serializers.ModelSerializer):
-    """Сериализатор инвентаризации (создание, список, детали)."""
-
-    started_by_name = serializers.CharField(
-        source="started_by.get_full_name", read_only=True
-    )
-    started_by_tab = serializers.CharField(
-        source="started_by.tab_number", read_only=True
-    )
-    counts = serializers.SerializerMethodField()
-
-    class Meta:
-        model = InventorySession
-        fields = [
-            "id",
-            "name",
-            "note",
-            "started_by",
-            "started_by_name",
-            "started_by_tab",
-            "status",
-            "started_at",
-            "finished_at",
-            "counts",
-        ]
-        read_only_fields = ["started_by", "status", "started_at", "finished_at"]
-
-    def get_counts(self, obj):
-        return session_stats(obj)
-
-
-class InventoryItemSerializer(serializers.ModelSerializer):
-    """Позиция скана — используется на панелях результатов."""
-
-    color = serializers.CharField(source="color", read_only=True)
-    device_inventory_number = serializers.CharField(
-        source="device.inventory_number", read_only=True
-    )
-    device_name = serializers.CharField(source="device.name", read_only=True)
-    device_type_display = serializers.CharField(
-        source="device.get_device_type_display", read_only=True
-    )
-    device_status_display = serializers.CharField(
-        source="device.get_status_display", read_only=True
-    )
-    mol = serializers.CharField(source="device.mol.get_full_name", read_only=True)
-    location = serializers.CharField(source="device.location", read_only=True)
-
-    class Meta:
-        model = InventoryItem
-        fields = [
-            "serial_number",
-            "scanned_at",
-            "color",
-            "device_inventory_number",
-            "device_name",
-            "device_type_display",
-            "device_status_display",
-            "mol",
-            "location",
-        ]
+        ann = getattr(obj, 'commissions_count_ann', None)
+        return ann if ann is not None else obj.commissions.count()
 
 
 # =============================================================================
@@ -96,7 +32,7 @@ class InventoryItemSerializer(serializers.ModelSerializer):
 
 class CommissionSerializer(serializers.ModelSerializer):
     chairman_name = serializers.CharField(source='chairman.get_full_name', read_only=True)
-    members_count = serializers.IntegerField(read_only=True)
+    members_count = serializers.SerializerMethodField()
     members_detail = serializers.SerializerMethodField()
 
     class Meta:
@@ -109,6 +45,10 @@ class CommissionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_by', 'created_at', 'is_active']
 
+    def get_members_count(self, obj):
+        ann = getattr(obj, 'members_count_ann', None)
+        return ann if ann is not None else obj.members.count()
+
     def get_members_detail(self, obj):
         """Вложенные данные участников (для отображения состава)"""
         return [
@@ -120,7 +60,7 @@ class CommissionSerializer(serializers.ModelSerializer):
 class ShiftSerializer(serializers.ModelSerializer):
     commission_name = serializers.CharField(source='commission.name', read_only=True)
     opened_by_name = serializers.CharField(source='opened_by.get_full_name', read_only=True)
-    scan_count = serializers.IntegerField(read_only=True)
+    scan_count = serializers.SerializerMethodField()
     
     class Meta:
         model = Shift
@@ -131,6 +71,10 @@ class ShiftSerializer(serializers.ModelSerializer):
             'status', 'location', 'scan_count',
         ]
         read_only_fields = ['opened_by', 'opened_at', 'closed_at']
+
+    def get_scan_count(self, obj):
+        ann = getattr(obj, 'scan_count_ann', None)
+        return ann if ann is not None else obj.audit_results.count()
 
 
 class AuditResultSerializer(serializers.ModelSerializer):
@@ -201,22 +145,31 @@ class SelfAuditResultSerializer(serializers.ModelSerializer):
 # =============================================================================
 
 class AuditLedgerItemSerializer(serializers.ModelSerializer):
+    matched = serializers.SerializerMethodField()
+
     class Meta:
         model = AuditLedgerItem
         fields = [
             'id', 'ledger', 'device_name', 'serial_number',
             'inventory_number', 'mol_name', 'employee_name',
-            'employee_tab', 'device', 'employee',
+            'employee_tab', 'device', 'employee', 'matched',
         ]
+
+    def get_matched(self, obj):
+        return obj.device_id is not None
 
 
 class AuditLedgerSerializer(serializers.ModelSerializer):
-    items = AuditLedgerItemSerializer(many=True, read_only=True)
-    
+    items_count = serializers.SerializerMethodField()
+
     class Meta:
         model = AuditLedger
         fields = [
             'id', 'commission', 'uploaded_by',
-            'uploaded_at', 'file', 'items',
+            'uploaded_at', 'file', 'items_count',
         ]
         read_only_fields = ['uploaded_by', 'uploaded_at']
+
+    def get_items_count(self, obj):
+        ann = getattr(obj, 'items_count_ann', None)
+        return ann if ann is not None else obj.items.count()

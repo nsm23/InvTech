@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage'
 import DismissalsPage from './pages/DismissalsPage'
 import InventoryPage from './pages/InventoryPage'
 import WarehousePage from './pages/WarehousePage'
+import ProfilePage from './pages/ProfilePage'
 import SelfAuditPage from './pages/SelfAuditPage'
 import NotFoundPage from './pages/NotFoundPage'
 
@@ -48,6 +49,14 @@ export default function App() {
         element={
           <Protected>
             <WarehousePage />
+          </Protected>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <Protected>
+            <ProfilePage />
           </Protected>
         }
       />

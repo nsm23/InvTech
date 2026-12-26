@@ -4,7 +4,6 @@ import string
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
 from datetime import timedelta
-from django.utils.crypto import get_random_string
 from django.utils.text import slugify
 from simple_history.models import HistoricalRecords
 from transliterate import translit
@@ -12,6 +11,22 @@ from locationapp.models import Location
 from certapp.utils import extract_serial_from_certificate
 
 logger = logging.getLogger("invtech.userapp")
+
+
+def password_strength_error(password):
+    """Политика пароля: 12+ символов, заглавные, строчные, цифры, спецсимволы."""
+    pwd = password or ''
+    if len(pwd) < 12:
+        return 'Пароль — минимум 12 символов'
+    if not any(c.isupper() for c in pwd):
+        return 'Добавьте заглавные буквы'
+    if not any(c.islower() for c in pwd):
+        return 'Добавьте строчные буквы'
+    if not any(c.isdigit() for c in pwd):
+        return 'Добавьте цифры'
+    if not any(not c.isalnum() for c in pwd):
+        return 'Добавьте спецсимволы (!@#$%...)'
+    return None
 
 
 class Role(models.Model):
@@ -137,8 +152,15 @@ class User(AbstractUser):
         super().save(*args, **kwargs)
 
     def generate_password(self):
-        characters = string.ascii_letters + string.digits + "!@#$%^&*()"
-        password = get_random_string(12, allowed_chars=characters)
+        import random
+        rng = random.SystemRandom()
+        symbols = "!@#$%^&*()"
+        pools = [string.ascii_uppercase, string.ascii_lowercase, string.digits, symbols]
+        chars = string.ascii_letters + string.digits + symbols
+        # Гарантируем все классы символов (политика: 12+, большие/маленькие/цифры/символы)
+        password = [rng.choice(p) for p in pools] + [rng.choice(chars) for _ in range(8)]
+        rng.shuffle(password)
+        password = "".join(password)
         self.set_password(password)
         self.password_changed_at = timezone.now()
         return password
