@@ -39,11 +39,13 @@ def index(request):
             user = request.user
             if not (user.has_role('ADMIN') or user.has_role('MOL') or user.has_role('AUDITOR')
                     or user.is_superuser or user.is_staff):
-                context["import_report"] = {"errors": ["Недостаточно прав для импорта устройств"]}
+                context["import_report"] = {"errors": [
+                    "Недостаточно прав для импорта устройств"]}
             else:
                 file_obj = request.FILES.get("file")
                 if file_obj:
-                    context["import_report"] = import_devices_from_excel(file_obj, request.user)
+                    context["import_report"] = import_devices_from_excel(
+                        file_obj, request.user)
 
     return render(request, "inventory/index.html", context)
 

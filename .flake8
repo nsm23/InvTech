@@ -1,0 +1,3 @@
+[flake8]
+max-line-length = 120
+exclude = .git,__pycache__,migrations,venv,invtech,node_modules,dist,.qwen,.aider.tags.cache.v4

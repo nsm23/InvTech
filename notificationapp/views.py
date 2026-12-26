@@ -2,7 +2,7 @@
 Views для уведомлений
 """
 
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -111,7 +111,8 @@ class NotificationSettingsViewSet(viewsets.ModelViewSet):
 
     def get_object(self):
         """Получить или создать настройки для пользователя"""
-        obj, _ = NotificationSettings.objects.get_or_create(user=self.request.user)
+        obj, _ = NotificationSettings.objects.get_or_create(
+            user=self.request.user)
         return obj
 
     def list(self, request):
@@ -125,7 +126,8 @@ class NotificationSettingsViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         """Обновить настройки"""
         instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=True)
+        serializer = self.get_serializer(
+            instance, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)

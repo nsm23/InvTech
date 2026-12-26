@@ -106,7 +106,8 @@ class InventoryCampaign(models.Model):
         ACTIVE = "ACTIVE", "Проводится"
         COMPLETED = "COMPLETED", "Завершена"
 
-    name = models.CharField("Название", max_length=200, help_text="Например: Инвентаризация 2026")
+    name = models.CharField("Название", max_length=200,
+                            help_text="Например: Инвентаризация 2026")
     start_date = models.DateField("Дата начала")
     end_date = models.DateField("Дата окончания")
     status = models.CharField(
@@ -166,7 +167,7 @@ class InventoryCampaign(models.Model):
 
 class Commission(models.Model):
     """Комиссия по инвентаризации"""
-    
+
     campaign = models.ForeignKey(
         InventoryCampaign,
         on_delete=models.CASCADE,
@@ -198,16 +199,17 @@ class Commission(models.Model):
     )
     created_at = models.DateTimeField("Создано", auto_now_add=True)
     is_active = models.BooleanField("Активна", default=True)
-    change_reason = models.TextField("Причина последнего изменения", blank=True)
-    
+    change_reason = models.TextField(
+        "Причина последнего изменения", blank=True)
+
     class Meta:
         verbose_name = "Комиссия"
         verbose_name_plural = "Комиссии"
         ordering = ["-created_at"]
-    
+
     def __str__(self):
         return f"{self.name} ({self.chairman.get_full_name() if self.chairman else '—'})"
-    
+
     @property
     def members_count(self):
         return self.members.count()
@@ -219,12 +221,12 @@ class Commission(models.Model):
 
 class Shift(models.Model):
     """Смена инвентаризации"""
-    
+
     class Status(models.TextChoices):
         ACTIVE = "ACTIVE", "Активна"
         PAUSED = "PAUSED", "На паузе"
         CLOSED = "CLOSED", "Закрыта"
-    
+
     commission = models.ForeignKey(
         Commission,
         on_delete=models.CASCADE,
@@ -260,24 +262,24 @@ class Shift(models.Model):
         blank=True,
         verbose_name="Локация сканирования",
     )
-    
+
     class Meta:
         verbose_name = "Смена"
         verbose_name_plural = "Смены"
         ordering = ["-opened_at"]
-    
+
     def __str__(self):
         return f"Смена {self.commission.name} ({self.get_status_display()})"
-    
+
     @property
     def is_active(self):
         return self.status == self.Status.ACTIVE
-    
+
     @property
     def scan_count(self):
         """Количество сканирований в смене"""
         return self.audit_results.count()
-    
+
     def close(self):
         """Закрыть смену"""
         self.status = self.Status.CLOSED
@@ -326,13 +328,18 @@ class AuditResult(models.Model):
     )
 
     # Заявленные данные из файла (для сверки с базой)
-    declared_name = models.CharField("Наименование (из файла)", max_length=200, blank=True)
-    declared_mol = models.CharField("МОЛ (из файла)", max_length=200, blank=True)
-    declared_user = models.CharField("Пользователь (из файла)", max_length=200, blank=True)
-    
+    declared_name = models.CharField(
+        "Наименование (из файла)", max_length=200, blank=True)
+    declared_mol = models.CharField(
+        "МОЛ (из файла)", max_length=200, blank=True)
+    declared_user = models.CharField(
+        "Пользователь (из файла)", max_length=200, blank=True)
+
     # Данные устройства
-    serial_number = models.CharField("Серийный номер", max_length=100, db_index=True)
-    inventory_number = models.CharField("Инвентарный номер", max_length=100, blank=True, db_index=True)
+    serial_number = models.CharField(
+        "Серийный номер", max_length=100, db_index=True)
+    inventory_number = models.CharField(
+        "Инвентарный номер", max_length=100, blank=True, db_index=True)
     device = models.ForeignKey(
         "devices.Device",
         on_delete=models.SET_NULL,
@@ -341,7 +348,7 @@ class AuditResult(models.Model):
         related_name="audit_results",
         verbose_name="Устройство в базе",
     )
-    
+
     # Локация
     location = models.ForeignKey(
         "locationapp.Location",
@@ -350,7 +357,7 @@ class AuditResult(models.Model):
         blank=True,
         verbose_name="Локация сканирования",
     )
-    
+
     # Статус
     status = models.CharField(
         "Статус",
@@ -359,7 +366,7 @@ class AuditResult(models.Model):
         default=Status.VERIFIED,
         db_index=True,
     )
-    
+
     # Удаление
     deleted_at = models.DateTimeField("Удалено", null=True, blank=True)
     deleted_by = models.ForeignKey(
@@ -371,7 +378,7 @@ class AuditResult(models.Model):
         verbose_name="Кто удалил",
     )
     deletion_reason = models.TextField("Причина удаления", blank=True)
-    
+
     # Повторное сканирование
     is_duplicate = models.BooleanField("Дубликат", default=False)
     duplicate_of = models.ForeignKey(
@@ -382,7 +389,7 @@ class AuditResult(models.Model):
         related_name="duplicates",
         verbose_name="Оригинал",
     )
-    
+
     class Meta:
         verbose_name = "Результат сканирования"
         verbose_name_plural = "Результаты сканирования"
@@ -392,17 +399,18 @@ class AuditResult(models.Model):
             models.Index(fields=["serial_number"]),
             models.Index(fields=["status"]),
         ]
-    
+
     def __str__(self):
         return f"{self.serial_number} ({self.get_status_display()})"
-    
+
     def soft_delete(self, user, reason):
         """Мягкое удаление"""
         self.status = self.Status.DELETED
         self.deleted_at = timezone.now()
         self.deleted_by = user
         self.deletion_reason = reason
-        self.save(update_fields=["status", "deleted_at", "deleted_by", "deletion_reason"])
+        self.save(update_fields=["status", "deleted_at",
+                  "deleted_by", "deletion_reason"])
 
 
 # =============================================================================
@@ -411,8 +419,9 @@ class AuditResult(models.Model):
 
 class SelfAuditLink(models.Model):
     """Уникальная ссылка для самоинвентаризации"""
-    
-    token = models.UUIDField("Токен", default=uuid.uuid4, unique=True, editable=False)
+
+    token = models.UUIDField("Токен", default=uuid.uuid4,
+                             unique=True, editable=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -434,20 +443,20 @@ class SelfAuditLink(models.Model):
     max_uses = models.IntegerField("Максимум использований", default=1)
     uses_count = models.IntegerField("Сколько раз использована", default=0)
     created_at = models.DateTimeField("Создано", auto_now_add=True)
-    
+
     class Meta:
         verbose_name = "Ссылка самоинвентаризации"
         verbose_name_plural = "Ссылки самоинвентаризации"
         ordering = ["-created_at"]
-    
+
     def __str__(self):
         return f"Ссылка {self.token} (до {self.expires_at})"
-    
+
     @property
     def is_valid(self):
         """Ссылка действительна"""
         return not self.used and self.expires_at > timezone.now() and self.uses_count < self.max_uses
-    
+
     @property
     def url(self):
         """Полный URL ссылки"""
@@ -456,27 +465,27 @@ class SelfAuditLink(models.Model):
 
 class SelfAuditPhoto(models.Model):
     """Фото для самоинвентаризации"""
-    
+
     photo = models.ImageField("Фото", upload_to="self_audit/%Y/%m/")
     uploaded_at = models.DateTimeField("Загружено", auto_now_add=True)
-    
+
     class Meta:
         verbose_name = "Фото самоинвентаризации"
         verbose_name_plural = "Фото самоинвентаризации"
-    
+
     def __str__(self):
         return f"Фото {self.uploaded_at}"
 
 
 class SelfAuditResult(models.Model):
     """Результат самоинвентаризации"""
-    
+
     class Status(models.TextChoices):
         PENDING = "PENDING", "Ожидает проверки"
         VERIFIED = "VERIFIED", "Учтено"
         REJECTED = "REJECTED", "Не учтено"
         EXPIRED = "EXPIRED", "Просрочено"
-    
+
     link = models.ForeignKey(
         SelfAuditLink,
         on_delete=models.CASCADE,
@@ -519,12 +528,12 @@ class SelfAuditResult(models.Model):
         verbose_name="Кто проверил",
     )
     rejection_reason = models.TextField("Причина отклонения", blank=True)
-    
+
     class Meta:
         verbose_name = "Результат самоинвентаризации"
         verbose_name_plural = "Результаты самоинвентаризации"
         ordering = ["-submitted_at"]
-    
+
     def __str__(self):
         return f"{self.employee.full_name} — {self.device.name} ({self.get_status_display()})"
 
@@ -565,19 +574,19 @@ class AuditLedger(models.Model):
     items_count = models.IntegerField("Позиций", default=0)
     matched_count = models.IntegerField("Найдено в базе", default=0)
     error = models.TextField("Ошибка парсинга", blank=True)
-    
+
     class Meta:
         verbose_name = "Ведомость инвентаризации"
         verbose_name_plural = "Ведомости инвентаризации"
         ordering = ["-uploaded_at"]
-    
+
     def __str__(self):
         return f"Ведомость {self.commission.name} ({self.uploaded_at})"
 
 
 class AuditLedgerItem(models.Model):
     """Позиция ведомости"""
-    
+
     ledger = models.ForeignKey(
         AuditLedger,
         on_delete=models.CASCADE,
@@ -588,9 +597,10 @@ class AuditLedgerItem(models.Model):
     serial_number = models.CharField("Серийный номер", max_length=100)
     inventory_number = models.CharField("Инвентарный номер", max_length=100)
     mol_name = models.CharField("МОЛ", max_length=200, blank=True)
-    employee_name = models.CharField("Пользователь", max_length=200, blank=True)
+    employee_name = models.CharField(
+        "Пользователь", max_length=200, blank=True)
     employee_tab = models.CharField("Таб. номер", max_length=8, blank=True)
-    
+
     # Связь с реальными объектами (если найдены)
     device = models.ForeignKey(
         "devices.Device",
@@ -606,7 +616,7 @@ class AuditLedgerItem(models.Model):
         blank=True,
         related_name="ledger_items",
     )
-    
+
     class Meta:
         verbose_name = "Позиция ведомости"
         verbose_name_plural = "Позиции ведомости"

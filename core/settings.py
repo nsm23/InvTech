@@ -321,7 +321,7 @@ LOGGING = {
             "format": "%(asctime)s %(levelname)s %(name)s %(module)s %(funcName)s %(lineno)d %(message)s",
             "datefmt": "%Y-%m-%d %H:%M:%S",
         },
-        #_verbose формат для разработки (читаемый)
+        # verbose формат для разработки (читаемый)
         "verbose": {
             "format": "[{asctime}] {levelname} [{name}:{lineno}] {message}",
             "style": "{",

@@ -123,7 +123,8 @@ class PackingList(models.Model):
         self.status = PackingListStatus.PACKED
         self.packed_at = timezone.now()
         self.save(update_fields=["status", "packed_at"])
-        logger.info(f"Упаковочный лист {self.number} упакован пользователем {user}")
+        logger.info(
+            f"Упаковочный лист {self.number} упакован пользователем {user}")
 
     def receive(self, user):
         """Принять лист на складе (смена статуса на RECEIVED)"""
@@ -131,7 +132,8 @@ class PackingList(models.Model):
         self.received_at = timezone.now()
         self.received_by = user
         self.save(update_fields=["status", "received_at", "received_by"])
-        logger.info(f"Упаковочный лист {self.number} принят пользователем {user}")
+        logger.info(
+            f"Упаковочный лист {self.number} принят пользователем {user}")
 
     def cancel(self):
         """Отменить лист"""

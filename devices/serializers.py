@@ -1,7 +1,5 @@
 from rest_framework import serializers
 from .models import Device, DeviceType, DeviceStatus
-from locationapp.models import Location
-from userapp.models import User
 
 
 class DeviceSerializer(serializers.ModelSerializer):
@@ -13,10 +11,13 @@ class DeviceSerializer(serializers.ModelSerializer):
     device_type_display = serializers.CharField(
         source="get_device_type_display", read_only=True
     )
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    status_display = serializers.CharField(
+        source="get_status_display", read_only=True)
 
-    mol_full_name = serializers.CharField(source="mol.get_full_name", read_only=True)
-    mol_tab_number = serializers.CharField(source="mol.tab_number", read_only=True)
+    mol_full_name = serializers.CharField(
+        source="mol.get_full_name", read_only=True)
+    mol_tab_number = serializers.CharField(
+        source="mol.tab_number", read_only=True)
 
     assigned_to_full_name = serializers.CharField(
         source="assigned_to.get_full_name", read_only=True
@@ -108,7 +109,8 @@ class DeviceListSerializer(serializers.ModelSerializer):
     device_type_display = serializers.CharField(
         source="get_device_type_display", read_only=True
     )
-    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    status_display = serializers.CharField(
+        source="get_status_display", read_only=True)
     assigned_to_full_name = serializers.CharField(
         source="assigned_to.get_full_name", read_only=True
     )

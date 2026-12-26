@@ -1,14 +1,11 @@
 from rest_framework import viewsets, status
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.utils import timezone
-from datetime import timedelta
 from .models import Device, DeviceStatus
 from .serializers import (
     DeviceSerializer,
     DeviceListSerializer,
-    DeviceHistorySerializer,
 )
 from .permissions import (
     IsAdminUser,
@@ -145,7 +142,8 @@ class DeviceViewSet(viewsets.ModelViewSet):
         old_status = device.get_status_display()
         device.return_to_pvh()
         if previous_user:
-            notify_equipment_status_changed(device, previous_user, old_status, "ПВХ")
+            notify_equipment_status_changed(
+                device, previous_user, old_status, "ПВХ")
 
         return Response(
             {
@@ -193,7 +191,9 @@ class DeviceViewSet(viewsets.ModelViewSet):
         VALID_TRANSITIONS = {
             DeviceStatus.NEW: [DeviceStatus.PVH, DeviceStatus.RESERVED],
             DeviceStatus.PVH: [DeviceStatus.ASSIGNED, DeviceStatus.RESERVED, DeviceStatus.WRITE_OFF],
-            DeviceStatus.ASSIGNED: [DeviceStatus.REPAIR, DeviceStatus.PVH, DeviceStatus.WRITE_OFF, DeviceStatus.RESERVED],
+            DeviceStatus.ASSIGNED: [
+                DeviceStatus.REPAIR, DeviceStatus.PVH, DeviceStatus.WRITE_OFF, DeviceStatus.RESERVED,
+            ],
             DeviceStatus.REPAIR: [DeviceStatus.ASSIGNED, DeviceStatus.PVH, DeviceStatus.WRITE_OFF],
             DeviceStatus.WRITE_OFF: [DeviceStatus.WRITTEN_OFF, DeviceStatus.ASSIGNED],
             DeviceStatus.WRITTEN_OFF: [],  # Конечный статус
@@ -204,8 +204,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
         if new_status not in allowed_transitions:
             return Response(
                 {
-                    "error": f"Нельзя перевести из '{device.get_status_display()}' в '{dict(DeviceStatus.choices)[new_status]}'. "
-                             f"Разрешённые переходы: {[dict(DeviceStatus.choices)[s] for s in allowed_transitions]}"
+                    "error": (
+                        f"Нельзя перевести из '{device.get_status_display()}' "
+                        f"в '{dict(DeviceStatus.choices)[new_status]}'. "
+                        f"Разрешённые переходы: {[dict(DeviceStatus.choices)[s] for s in allowed_transitions]}"
+                    )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -249,9 +252,11 @@ class DeviceViewSet(viewsets.ModelViewSet):
         # Уведомляем о смене статуса
         recipient = device.assigned_to or device.mol
         if recipient:
-            old_display = dict(DeviceStatus.choices).get(old_status, old_status)
+            old_display = dict(DeviceStatus.choices).get(
+                old_status, old_status)
             new_display = device.get_status_display()
-            notify_equipment_status_changed(device, recipient, old_display, new_display)
+            notify_equipment_status_changed(
+                device, recipient, old_display, new_display)
 
         return Response(
             {
@@ -323,13 +328,13 @@ class DeviceViewSet(viewsets.ModelViewSet):
         """
         from docapp.models import Document
         from inventoryapp.models import InventoryItem
-        
+
         device = self.get_object()
-        
+
         # 1. Simple History (изменения модели)
         history_records = device.history.all().order_by("-history_date")
         events = []
-        
+
         for record in history_records:
             event_type = "change"
             if "status" in str(record.changed_fields):
@@ -338,7 +343,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 event_type = "owner"
             elif "location" in str(record.changed_fields):
                 event_type = "location"
-            
+
             events.append({
                 "date": record.history_date,
                 "type": event_type,
@@ -349,9 +354,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
                     "changed_fields": list(record.changed_fields),
                 } if hasattr(record, 'changed_fields') else None,
             })
-        
+
         # 2. Документы
-        documents = Document.objects.filter(device=device).order_by("-created_at")
+        documents = Document.objects.filter(
+            device=device).order_by("-created_at")
         for doc in documents:
             events.append({
                 "date": doc.created_at,
@@ -361,9 +367,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 "description": f"Документ: {doc.get_doc_type_display()} - {doc.get_status_display()}",
                 "document_id": doc.id,
             })
-        
+
         # 3. Инвентаризация
-        inventory_items = InventoryItem.objects.filter(device=device).select_related("session").order_by("-scanned_at")
+        inventory_items = InventoryItem.objects.filter(
+            device=device).select_related("session").order_by("-scanned_at")
         for item in inventory_items:
             events.append({
                 "date": item.scanned_at,
@@ -373,7 +380,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 "description": f"Инвентаризация: {item.session.name} - {'Найден' if item.found_in_db else 'Не найден'}",
                 "session_id": item.session.id,
             })
-        
+
         # Сортируем по дате (новые сверху)
         events.sort(key=lambda x: x["date"], reverse=True)
 
@@ -387,22 +394,22 @@ class DeviceViewSet(viewsets.ModelViewSet):
         """
         values = request.data.get("values", [])
         search_type = request.data.get("type", "serial")
-        
+
         if not values:
             return Response(
                 {"error": "Не переданы значения для поиска"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
+
         # Ограничение на количество
         if len(values) > 100:
             return Response(
                 {"error": "Максимум 100 значений за один запрос"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        
+
         devices = []
-        
+
         if search_type == "serial":
             # Частичный поиск по серийному номеру
             for value in values:
@@ -411,7 +418,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                     is_active=True
                 )
                 devices.extend(found)
-        
+
         elif search_type == "tab":
             # Точный поиск по табельному номеру
             for value in values:
@@ -420,7 +427,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
                     is_active=True
                 )
                 devices.extend(found)
-        
+
         elif search_type == "arm":
             # Частичный поиск по АРМ
             for value in values:
@@ -429,10 +436,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
                     is_active=True
                 )
                 devices.extend(found)
-        
+
         # Убираем дубликаты
         unique_devices = list({d.id: d for d in devices}.values())
-        
+
         serializer = DeviceListSerializer(unique_devices, many=True)
         return Response({
             "count": len(unique_devices),
@@ -457,7 +464,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         devices = Device.objects.filter(
             serial_number__icontains=serial, is_active=True
         )
-        
+
         if not devices.exists():
             return Response(
                 {"error": f"Оборудование с серийным номером '{serial}' не найдено"},
@@ -468,7 +475,7 @@ class DeviceViewSet(viewsets.ModelViewSet):
         if devices.count() == 1:
             serializer = self.get_serializer(devices.first())
             return Response(serializer.data)
-        
+
         # Если несколько — возвращаем список
         serializer = DeviceListSerializer(devices, many=True)
         return Response({"count": devices.count(), "results": serializer.data})
@@ -662,5 +669,3 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 {"error": f"Пользователь с табельным номером {tab_number} не найден"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
-

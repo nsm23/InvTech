@@ -29,10 +29,10 @@ from notificationapp.views import NotificationViewSet, NotificationSettingsViewS
 from dismissals.views import DismissalViewSet, create_from_email
 from locationapp.views import LocationViewSet
 from inventoryapp.views import (
-    DeviceImportView,
     InventoryCampaignViewSet,
-    CommissionViewSet, ShiftViewSet, AuditResultViewSet,
-    SelfAuditLinkViewSet, SelfAuditResultViewSet, AuditLedgerViewSet,
+    CommissionViewSet,
+    ShiftViewSet, AuditResultViewSet, SelfAuditLinkViewSet,
+    SelfAuditResultViewSet, AuditLedgerViewSet,
 )
 from inventoryapp.self_audit_views import start_self_audit, self_audit_session, submit_self_audit
 
@@ -48,13 +48,19 @@ router.register(
 )
 router.register(r"dismissals", DismissalViewSet, basename="dismissal")
 router.register(r"locations", LocationViewSet, basename="location")
-router.register(r"inventory/campaigns", InventoryCampaignViewSet, basename="campaign")
-router.register(r"inventory/commissions", CommissionViewSet, basename="commission")
+router.register(r"inventory/campaigns",
+                InventoryCampaignViewSet, basename="campaign")
+router.register(r"inventory/commissions",
+                CommissionViewSet, basename="commission")
 router.register(r"inventory/shifts", ShiftViewSet, basename="shift")
-router.register(r"inventory/audit-results", AuditResultViewSet, basename="audit-result")
-router.register(r"inventory/self-audit-links", SelfAuditLinkViewSet, basename="self-audit-link")
-router.register(r"inventory/self-audit-results", SelfAuditResultViewSet, basename="self-audit-result")
-router.register(r"inventory/ledgers", AuditLedgerViewSet, basename="audit-ledger")
+router.register(r"inventory/audit-results",
+                AuditResultViewSet, basename="audit-result")
+router.register(r"inventory/self-audit-links",
+                SelfAuditLinkViewSet, basename="self-audit-link")
+router.register(r"inventory/self-audit-results",
+                SelfAuditResultViewSet, basename="self-audit-result")
+router.register(r"inventory/ledgers", AuditLedgerViewSet,
+                basename="audit-ledger")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -66,11 +72,14 @@ urlpatterns = [
     # Аналитика + умный аналитик
     path("api/analytics/", include("analyticsapp.urls")),
     # Увольнения из внешней системы
-    path("api/dismissals/from-email/", create_from_email, name="dismissal_from_email"),
+    path("api/dismissals/from-email/",
+         create_from_email, name="dismissal_from_email"),
     # Самоинвентаризация (публичные, по токену)
     path("api/self-audit/start/", start_self_audit, name="self_audit_start"),
-    path("api/self-audit/<uuid:token>/", self_audit_session, name="self_audit_session"),
-    path("api/self-audit/<uuid:token>/submit/", submit_self_audit, name="self_audit_submit"),
+    path("api/self-audit/<uuid:token>/",
+         self_audit_session, name="self_audit_session"),
+    path("api/self-audit/<uuid:token>/submit/",
+         submit_self_audit, name="self_audit_submit"),
     # ЭЦП
     path("api/auth/cert/", CertificateLoginView.as_view(), name="cert_login"),
     # Инвентаризация
@@ -83,4 +92,5 @@ urlpatterns = [
 ]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    urlpatterns += static(settings.MEDIA_URL,
+                          document_root=settings.MEDIA_ROOT)

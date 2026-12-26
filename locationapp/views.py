@@ -10,12 +10,14 @@ class LocationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Location
-        fields = ['id', 'region', 'city', 'street', 'building', 'floor', 'place', 'full_address']
+        fields = ['id', 'region', 'city', 'street',
+                  'building', 'floor', 'place', 'full_address']
 
 
 class LocationViewSet(viewsets.ReadOnlyModelViewSet):
     """Справочник локаций — только чтение"""
-    queryset = Location.objects.all().order_by('city', 'building', 'floor', 'place')
+    queryset = Location.objects.all().order_by(
+        'city', 'building', 'floor', 'place')
     serializer_class = LocationSerializer
     permission_classes = [permissions.IsAuthenticated]
     pagination_class = None  # Справочник — отдаём все сразу для селектов

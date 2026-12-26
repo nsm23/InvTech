@@ -1,12 +1,12 @@
 from rest_framework import serializers
-from .models import Document, DocumentType, DocumentStatus, SigningToken, DocumentSigner
-from userapp.models import User
+from .models import Document, DocumentType, SigningToken, DocumentSigner
 
 
 class DocumentSignerSerializer(serializers.ModelSerializer):
     """Сериализатор подписавшего"""
 
-    full_name = serializers.CharField(source="user.get_full_name", read_only=True)
+    full_name = serializers.CharField(
+        source="user.get_full_name", read_only=True)
     email = serializers.CharField(source="user.email", read_only=True)
 
     class Meta:
@@ -28,7 +28,8 @@ class DocumentCreateSerializer(serializers.Serializer):
     """Сериализатор для создания документа"""
 
     device_serial = serializers.CharField(required=True)
-    doc_type = serializers.ChoiceField(choices=DocumentType.choices, required=True)
+    doc_type = serializers.ChoiceField(
+        choices=DocumentType.choices, required=True)
     note = serializers.CharField(required=False, allow_blank=True)
     manual = serializers.BooleanField(required=False, default=False)
 
@@ -37,7 +38,8 @@ class DocumentListSerializer(serializers.ModelSerializer):
     """Краткий список документов"""
 
     device_name = serializers.CharField(source="device.name", read_only=True)
-    serial_number = serializers.CharField(source="device.serial_number", read_only=True)
+    serial_number = serializers.CharField(
+        source="device.serial_number", read_only=True)
     inventory_number = serializers.CharField(
         source="device.inventory_number", read_only=True
     )
@@ -47,7 +49,8 @@ class DocumentListSerializer(serializers.ModelSerializer):
     assigned_to_name = serializers.CharField(
         source="device.assigned_to.get_full_name", read_only=True, allow_null=True
     )
-    device_status = serializers.CharField(source="device.status", read_only=True)
+    device_status = serializers.CharField(
+        source="device.status", read_only=True)
 
     class Meta:
         model = Document
@@ -72,7 +75,8 @@ class DocumentDetailSerializer(serializers.ModelSerializer):
     """Полный документ с подписантами"""
 
     device_name = serializers.CharField(source="device.name", read_only=True)
-    serial_number = serializers.CharField(source="device.serial_number", read_only=True)
+    serial_number = serializers.CharField(
+        source="device.serial_number", read_only=True)
     inventory_number = serializers.CharField(
         source="device.inventory_number", read_only=True
     )
@@ -88,7 +92,8 @@ class DocumentDetailSerializer(serializers.ModelSerializer):
     assigned_to_email = serializers.CharField(
         source="device.assigned_to.email", read_only=True, allow_null=True
     )
-    device_status = serializers.CharField(source="device.status", read_only=True)
+    device_status = serializers.CharField(
+        source="device.status", read_only=True)
     signers = DocumentSignerSerializer(many=True, read_only=True)
 
     class Meta:
@@ -127,7 +132,8 @@ class DocumentSignSerializer(serializers.Serializer):
     """Сериализатор для подписания"""
 
     token = serializers.CharField(required=False)
-    certificate_serial = serializers.CharField(required=False, allow_blank=True)
+    certificate_serial = serializers.CharField(
+        required=False, allow_blank=True)
     signature_data = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, data):

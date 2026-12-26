@@ -31,15 +31,15 @@ def password_strength_error(password):
 
 class Role(models.Model):
     """Справочник ролей (для M2M связи)"""
-    
+
     code = models.CharField("Код", max_length=20, unique=True)
     name = models.CharField("Название", max_length=100)
-    
+
     class Meta:
         verbose_name = "Роль"
         verbose_name_plural = "Роли"
         ordering = ["name"]
-    
+
     def __str__(self):
         return self.name
 
@@ -146,7 +146,8 @@ class User(AbstractUser):
                     self.certificate_file
                 )
             except Exception as e:
-                logger.error(f"Ошибка извлечения certificate_serial из {self.certificate_file}: {e}")
+                logger.error(
+                    f"Ошибка извлечения certificate_serial из {self.certificate_file}: {e}")
                 self.certificate_serial = None
 
         super().save(*args, **kwargs)
@@ -155,10 +156,12 @@ class User(AbstractUser):
         import random
         rng = random.SystemRandom()
         symbols = "!@#$%^&*()"
-        pools = [string.ascii_uppercase, string.ascii_lowercase, string.digits, symbols]
+        pools = [string.ascii_uppercase,
+                 string.ascii_lowercase, string.digits, symbols]
         chars = string.ascii_letters + string.digits + symbols
         # Гарантируем все классы символов (политика: 12+, большие/маленькие/цифры/символы)
-        password = [rng.choice(p) for p in pools] + [rng.choice(chars) for _ in range(8)]
+        password = [rng.choice(p) for p in pools] + \
+            [rng.choice(chars) for _ in range(8)]
         rng.shuffle(password)
         password = "".join(password)
         self.set_password(password)

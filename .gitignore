@@ -63,3 +63,7 @@ Thumbs.db
 *.bak
 *.tmp
 logs/
+
+# Office lock-файлы и рабочие документы
+.~lock.*#
+Комментарии_и_аннотации.xlsx

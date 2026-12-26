@@ -2,17 +2,20 @@ from django.db import models
 
 
 class Location(models.Model):
-    region = models.CharField("Регион", max_length=100, blank=True, help_text="Например: Московская область")
+    region = models.CharField(
+        "Регион", max_length=100, blank=True, help_text="Например: Московская область")
     city = models.CharField("Город", max_length=100)
     street = models.CharField("Улица", max_length=200, blank=True)
     building = models.CharField("Здание", max_length=200)
     floor = models.CharField("Этаж", max_length=3)
-    place = models.CharField("Место", max_length=150, help_text="опенспейс место 22")
+    place = models.CharField("Место", max_length=150,
+                             help_text="опенспейс место 22")
 
     class Meta:
         verbose_name = "Локация"
         verbose_name_plural = "Локации"
-        unique_together = ("region", "city", "street", "building", "floor", "place")
+        unique_together = ("region", "city", "street",
+                           "building", "floor", "place")
 
     def __str__(self):
         parts = []

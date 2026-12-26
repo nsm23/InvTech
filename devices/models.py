@@ -1,6 +1,5 @@
 from django.db import models
 from django.core.exceptions import ValidationError
-from django.utils.translation.trans_real import translation
 from simple_history.models import HistoricalRecords
 from django.utils.translation import gettext_lazy as _
 from userapp.models import User
@@ -72,7 +71,8 @@ class Device(models.Model):
         max_length=20,
         blank=True,
     )
-    specifications = models.JSONField("Характеристики", default=dict, blank=True)
+    specifications = models.JSONField(
+        "Характеристики", default=dict, blank=True)
     mol = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,

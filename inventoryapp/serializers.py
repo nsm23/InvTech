@@ -19,7 +19,8 @@ class InventoryCampaignSerializer(serializers.ModelSerializer):
             'days_left', 'year', 'commissions_count',
             'created_by', 'created_at', 'completed_at', 'completed_by',
         ]
-        read_only_fields = ['created_by', 'created_at', 'completed_at', 'completed_by', 'status']
+        read_only_fields = ['created_by', 'created_at',
+                            'completed_at', 'completed_by', 'status']
 
     def get_commissions_count(self, obj):
         ann = getattr(obj, 'commissions_count_ann', None)
@@ -31,7 +32,8 @@ class InventoryCampaignSerializer(serializers.ModelSerializer):
 # =============================================================================
 
 class CommissionSerializer(serializers.ModelSerializer):
-    chairman_name = serializers.CharField(source='chairman.get_full_name', read_only=True)
+    chairman_name = serializers.CharField(
+        source='chairman.get_full_name', read_only=True)
     members_count = serializers.SerializerMethodField()
     members_detail = serializers.SerializerMethodField()
 
@@ -52,16 +54,19 @@ class CommissionSerializer(serializers.ModelSerializer):
     def get_members_detail(self, obj):
         """Вложенные данные участников (для отображения состава)"""
         return [
-            {'id': u.id, 'full_name': u.get_full_name() or u.username, 'tab_number': u.tab_number}
+            {'id': u.id, 'full_name': u.get_full_name() or u.username,
+             'tab_number': u.tab_number}
             for u in obj.members.all()
         ]
 
 
 class ShiftSerializer(serializers.ModelSerializer):
-    commission_name = serializers.CharField(source='commission.name', read_only=True)
-    opened_by_name = serializers.CharField(source='opened_by.get_full_name', read_only=True)
+    commission_name = serializers.CharField(
+        source='commission.name', read_only=True)
+    opened_by_name = serializers.CharField(
+        source='opened_by.get_full_name', read_only=True)
     scan_count = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = Shift
         fields = [
@@ -78,7 +83,8 @@ class ShiftSerializer(serializers.ModelSerializer):
 
 
 class AuditResultSerializer(serializers.ModelSerializer):
-    scanned_by_name = serializers.CharField(source='scanned_by.get_full_name', read_only=True)
+    scanned_by_name = serializers.CharField(
+        source='scanned_by.get_full_name', read_only=True)
     device_name = serializers.CharField(source='device.name', read_only=True)
 
     class Meta:
@@ -124,10 +130,13 @@ class SelfAuditLinkSerializer(serializers.ModelSerializer):
 
 
 class SelfAuditResultSerializer(serializers.ModelSerializer):
-    employee_name = serializers.CharField(source='employee.full_name', read_only=True)
+    employee_name = serializers.CharField(
+        source='employee.full_name', read_only=True)
     device_name = serializers.CharField(source='device.name', read_only=True)
-    serial_number = serializers.CharField(source='device.serial_number', read_only=True)
-    inventory_number = serializers.CharField(source='device.inventory_number', read_only=True)
+    serial_number = serializers.CharField(
+        source='device.serial_number', read_only=True)
+    inventory_number = serializers.CharField(
+        source='device.inventory_number', read_only=True)
     photos = SelfAuditPhotoSerializer(many=True, read_only=True)
 
     class Meta:
@@ -169,4 +178,5 @@ class AuditLedgerSerializer(serializers.ModelSerializer):
             'id', 'campaign', 'uploaded_by', 'uploaded_at', 'file',
             'status', 'items_count', 'matched_count', 'error',
         ]
-        read_only_fields = ['uploaded_by', 'uploaded_at', 'status', 'items_count', 'matched_count', 'error']
+        read_only_fields = ['uploaded_by', 'uploaded_at',
+                            'status', 'items_count', 'matched_count', 'error']

@@ -25,6 +25,7 @@ class IsVerifierOrAbove(BasePermission):
         if not user or not user.is_authenticated:
             return False
         return (
-            user.has_role('VERIFIER') or user.has_role('AUDITOR') or user.has_role('ADMIN')
+            user.has_role('VERIFIER') or user.has_role(
+                'AUDITOR') or user.has_role('ADMIN')
             or user.is_superuser or user.is_staff
         )

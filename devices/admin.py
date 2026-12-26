@@ -1,5 +1,4 @@
 from django.contrib import admin
-from django.utils.html import format_html
 from simple_history.admin import SimpleHistoryAdmin
 from import_export.admin import ImportExportModelAdmin
 from .models import Device, DeviceStatus
@@ -226,7 +225,8 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
     def change_status_to_write_off(self, request, queryset):
         """Перевести на списание"""
         updated = queryset.update(status=DeviceStatus.WRITE_OFF)
-        self.message_user(request, f"{updated} устройств отправлено на списание.")
+        self.message_user(
+            request, f"{updated} устройств отправлено на списание.")
 
     change_status_to_write_off.short_description = "Отправить на списание"
 
@@ -275,7 +275,8 @@ class DeviceAdmin(ImportExportModelAdmin, SimpleHistoryAdmin):
         """Экспорт CSV для печати наклеек на Brother P900W"""
         from qrapp.services import generate_labels_csv_response
 
-        response = generate_labels_csv_response(queryset, filename="labels.csv")
+        response = generate_labels_csv_response(
+            queryset, filename="labels.csv")
         return response
 
     export_labels_csv.short_description = "🏷️ Экспорт CSV для наклеек (Brother P900W)"

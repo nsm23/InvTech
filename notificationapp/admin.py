@@ -19,7 +19,8 @@ class NotificationAdmin(admin.ModelAdmin):
         "created_at",
     ]
     list_filter = ["notification_type", "is_read", "created_at"]
-    search_fields = ["recipient__username", "recipient__email", "title", "message"]
+    search_fields = ["recipient__username",
+                     "recipient__email", "title", "message"]
     readonly_fields = ["created_at", "read_at"]
     date_hierarchy = "created_at"
 

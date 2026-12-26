@@ -115,7 +115,8 @@ class UserSerializer(serializers.ModelSerializer):
 
         # Админ или staff — видит все данные
         user = request.user
-        is_admin = (hasattr(user, "role") and user.role == user.Role.ADMIN) or getattr(user, "is_admin", False)
+        is_admin = (hasattr(user, "role") and user.role ==
+                    user.Role.ADMIN) or getattr(user, "is_admin", False)
         if is_admin or user.is_staff:
             return data
 

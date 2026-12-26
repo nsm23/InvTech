@@ -88,7 +88,8 @@ class CustomUserAdmin(UserAdmin):
         ),
         (
             "Права доступа",
-            {"fields": ("groups", "user_permissions"), "classes": ("collapse",)},
+            {"fields": ("groups", "user_permissions"),
+             "classes": ("collapse",)},
         ),
     )
 
@@ -124,7 +125,8 @@ class CustomUserAdmin(UserAdmin):
             except Exception as e:
                 # Если ошибка — ставим None и логируем
                 obj.certificate_serial = None
-                logger.error(f"Ошибка извлечения серийного номера из сертификата: {e}")
+                logger.error(
+                    f"Ошибка извлечения серийного номера из сертификата: {e}")
         else:
             # Если файл удален — очищаем серийный номер
             obj.certificate_serial = None

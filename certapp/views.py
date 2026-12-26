@@ -1,5 +1,4 @@
 import logging
-from cryptography.hazmat.backends.openssl import backend
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
@@ -24,20 +23,23 @@ class CertificateLoginView(APIView):
                 {"error": "Сертификат не обнаружен"}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        logger.info(f"Попытка входа по ЭЦП: serial={certificate_serial[:20]}...")
-        
+        logger.info(
+            f"Попытка входа по ЭЦП: serial={certificate_serial[:20]}...")
+
         user = CertificateBackend().authenticate(
             request, certificate_serial=certificate_serial
         )
 
         if not user:
-            logger.warning(f"Неудачная попытка входа по ЭЦП: serial={certificate_serial[:20]}...")
+            logger.warning(
+                f"Неудачная попытка входа по ЭЦП: serial={certificate_serial[:20]}...")
             return Response(
                 {"error": "Пользователь с таким сертификатом не найден"},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        logger.info(f"Успешный вход по ЭЦП: user={user.username}, tab_number={user.tab_number}")
+        logger.info(
+            f"Успешный вход по ЭЦП: user={user.username}, tab_number={user.tab_number}")
         return _auth_response(user)
 
 

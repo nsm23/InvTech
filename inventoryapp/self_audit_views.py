@@ -62,7 +62,8 @@ def start_self_audit(request):
     if is_anon:
         cached_token = cache.get(ip_key)
         if cached_token:
-            existing = SelfAuditLink.objects.filter(token=cached_token).select_related('used_by').first()
+            existing = SelfAuditLink.objects.filter(
+                token=cached_token).select_related('used_by').first()
             if (existing and existing.expires_at > timezone.now()
                     and existing.used_by and existing.used_by.tab_number == tab_number):
                 return Response({
@@ -75,7 +76,8 @@ def start_self_audit(request):
                          'Используйте ранее полученную ссылку или попробуйте завтра.',
             }, status=429)
 
-    employee = Employee.objects.filter(tab_number=tab_number, is_active=True).first()
+    employee = Employee.objects.filter(
+        tab_number=tab_number, is_active=True).first()
     if not employee:
         return Response({'error': 'Сотрудник не найден или не активен'}, status=404)
 
@@ -88,7 +90,8 @@ def start_self_audit(request):
     )
 
     if is_anon:
-        cache.set(ip_key, str(link.token), getattr(settings, 'SELF_AUDIT_LINK_TTL_HOURS', 24) * 3600)
+        cache.set(ip_key, str(link.token), getattr(
+            settings, 'SELF_AUDIT_LINK_TTL_HOURS', 24) * 3600)
 
     return Response({
         'token': str(link.token),
@@ -104,7 +107,8 @@ def self_audit_session(request, token):
     Данные по ссылке: сотрудник + оборудование + уже отправленные результаты.
     Ссылка привязана к сотруднику при создании.
     """
-    link = SelfAuditLink.objects.filter(token=token).select_related('used_by').first()
+    link = SelfAuditLink.objects.filter(
+        token=token).select_related('used_by').first()
     if not link:
         return Response({'error': 'Ссылка не найдена'}, status=404)
     if link.expires_at <= timezone.now():
@@ -115,7 +119,8 @@ def self_audit_session(request, token):
         return Response({'error': 'Ссылка не привязана к сотруднику'}, status=400)
 
     data = _employee_data(employee)
-    results = SelfAuditResult.objects.filter(link=link).select_related('device')
+    results = SelfAuditResult.objects.filter(
+        link=link).select_related('device')
     data.update({
         'valid': True,
         'expires_at': link.expires_at,
@@ -146,7 +151,6 @@ def submit_self_audit(request, token):
     if link.expires_at <= timezone.now():
         return Response({'error': 'Ссылка истекла'}, status=410)
 
-    tab_number = (request.data.get('tab_number') or '').strip()
     device_id = request.data.get('device_id')
     photos = request.FILES.getlist('photos')
 
@@ -176,7 +180,8 @@ def submit_self_audit(request, token):
     with transaction.atomic():
         result, created = SelfAuditResult.objects.get_or_create(
             link=link, device=device,
-            defaults={'employee': employee, 'status': SelfAuditResult.Status.PENDING},
+            defaults={'employee': employee,
+                      'status': SelfAuditResult.Status.PENDING},
         )
         if not created and result.status == SelfAuditResult.Status.VERIFIED:
             return Response({'error': 'Устройство уже учтено комиссией'}, status=400)
@@ -199,7 +204,8 @@ def submit_self_audit(request, token):
         for idx, f in enumerate(photos, 1):
             ext = os.path.splitext(f.name)[1].lower() or '.jpg'
             photo = SelfAuditPhoto()
-            photo.photo.save(f'{safe_serial}_{idx}{ext}', ContentFile(f.read()), save=False)
+            photo.photo.save(f'{safe_serial}_{idx}{ext}',
+                             ContentFile(f.read()), save=False)
             photo.save()
             result.photos.add(photo)
 

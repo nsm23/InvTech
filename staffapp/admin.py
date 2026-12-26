@@ -14,17 +14,17 @@ logger = logging.getLogger("invtech.staffapp")
 
 class EmployeeWithEquipmentFilter(admin.SimpleListFilter):
     """Фильтр: сотрудники с оборудованием"""
-    
+
     title = "оборудование"
     parameter_name = "has_equipment"
-    
+
     def lookups(self, request, model_admin):
         return (
             ("yes", "С оборудованием"),
             ("no", "Без оборудования"),
             ("inactive_with", "⚠️ Неактивные с оборудованием"),
         )
-    
+
     def queryset(self, request, queryset):
         if self.value() == "yes":
             return queryset.with_equipment()
@@ -38,7 +38,7 @@ class EmployeeWithEquipmentFilter(admin.SimpleListFilter):
 @admin.register(OrganizationUnit)
 class OrganizationUnitAdmin(admin.ModelAdmin):
     """Админка для подразделений организации"""
-    
+
     list_display = (
         "name",
         "unit_type",
@@ -51,7 +51,7 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
     search_fields = ("name", "code")
     readonly_fields = ("get_full_path", "children_count", "employees_count")
     actions = ["download_template"]
-    
+
     fieldsets = (
         (None, {
             "fields": ("name", "unit_type", "code", "parent"),
@@ -60,7 +60,7 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
             "fields": ("get_full_path", "children_count", "employees_count"),
         }),
     )
-    
+
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
@@ -71,7 +71,7 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
             ),
         ]
         return custom_urls + urls
-    
+
     def download_template_view(self, request):
         """Скачать шаблон Excel для подразделений"""
         output = create_organization_unit_template()
@@ -81,22 +81,22 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
         )
         response['Content-Disposition'] = 'attachment; filename="organization_units_template.xlsx"'
         return response
-    
+
     def download_template(self, request, queryset):
         """Action для скачивания шаблона"""
         return self.download_template_view(request)
     download_template.short_description = "📥 Скачать шаблон Excel"
-    
+
     def get_full_path(self, obj):
         """Полный путь подразделения"""
         return obj.get_full_path()
     get_full_path.short_description = "Полный путь"
-    
+
     def children_count(self, obj):
         """Количество дочерних подразделений"""
         return obj.children.count()
     children_count.short_description = "Дочерних"
-    
+
     def employees_count(self, obj):
         """Количество сотрудников в подразделении"""
         return (
@@ -110,7 +110,7 @@ class OrganizationUnitAdmin(admin.ModelAdmin):
 @admin.register(Employee)
 class EmployeeAdmin(admin.ModelAdmin):
     """Админка для сотрудников"""
-    
+
     list_display = (
         "tab_number",
         "short_name",
@@ -148,7 +148,7 @@ class EmployeeAdmin(admin.ModelAdmin):
         "updated_at",
     )
     actions = ["download_template"]
-    
+
     fieldsets = (
         ("Основные данные", {
             "fields": (
@@ -184,7 +184,7 @@ class EmployeeAdmin(admin.ModelAdmin):
             ),
         }),
     )
-    
+
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
@@ -195,7 +195,7 @@ class EmployeeAdmin(admin.ModelAdmin):
             ),
         ]
         return custom_urls + urls
-    
+
     def download_template_view(self, request):
         """Скачать шаблон Excel для сотрудников"""
         output = create_employee_template()
@@ -205,22 +205,22 @@ class EmployeeAdmin(admin.ModelAdmin):
         )
         response['Content-Disposition'] = 'attachment; filename="employees_template.xlsx"'
         return response
-    
+
     def download_template(self, request, queryset):
         """Action для скачивания шаблона"""
         return self.download_template_view(request)
     download_template.short_description = "📥 Скачать шаблон Excel"
-    
+
     def short_name(self, obj):
         """Краткое имя (Фамилия И.О.)"""
         return obj.short_name
     short_name.short_description = "ФИО"
-    
+
     def full_name(self, obj):
         """Полное имя"""
         return obj.full_name
     full_name.short_description = "Полное имя"
-    
+
     def organization_path(self, obj):
         """Путь подразделения"""
         return obj.organization_path
@@ -246,7 +246,7 @@ class EmployeeAdmin(admin.ModelAdmin):
             )
         return 0
     devices_count.short_description = "Кол-во"
-    
+
     def has_user(self, obj):
         """Есть ли связь с системным пользователем"""
         if obj.user:
@@ -257,7 +257,7 @@ class EmployeeAdmin(admin.ModelAdmin):
             )
         return "—"
     has_user.short_description = "Системный пользователь"
-    
+
     def photo_preview(self, obj):
         """Превью фотографии"""
         if obj.photo:

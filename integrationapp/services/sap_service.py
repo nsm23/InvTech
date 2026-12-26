@@ -13,20 +13,21 @@ logger = logging.getLogger("invtech.integrationapp")
 class SAPService:
     """
     Сервис для получения данных из SAP.
-    
+
     Сейчас это заглушка с mock-данными.
     Когда появится реальный API — заменить методы на HTTP-запросы.
     """
-    
+
     def __init__(self, api_url: str = "", api_key: str = ""):
         self.api_url = api_url
         self.api_key = api_key
-        logger.debug(f"SAPService инициализирован: url={api_url or 'не задан'}")
-    
+        logger.debug(
+            f"SAPService инициализирован: url={api_url or 'не задан'}")
+
     def get_users(self) -> list[dict]:
         """
         Получить список пользователей из SAP.
-        
+
         Returns:
             list[dict]: Список пользователей с полями:
                 - tab_number: табельный номер
@@ -44,9 +45,9 @@ class SAPService:
         #     headers={"Authorization": f"Bearer {self.api_key}"}
         # )
         # return response.json()
-        
+
         logger.info("SAPService.get_users() — заглушка, возвращаю mock-данные")
-        
+
         return [
             {
                 "tab_number": "00000001",
@@ -76,25 +77,25 @@ class SAPService:
                 "location_name": "Офис Санкт-Петербург",
             },
         ]
-    
+
     def get_user_by_tab_number(self, tab_number: str) -> Optional[dict]:
         """
         Получить пользователя по табельному номеру.
-        
+
         Args:
             tab_number: Табельный номер
-            
+
         Returns:
             dict | None: Данные пользователя или None
         """
         # TODO: Реальный запрос к SAP API
         users = self.get_users()
         return next((u for u in users if u["tab_number"] == tab_number), None)
-    
+
     def get_devices(self) -> list[dict]:
         """
         Получить список оборудования из SAP.
-        
+
         Returns:
             list[dict]: Список оборудования с полями:
                 - inventory_number: инвентарный номер
@@ -107,8 +108,9 @@ class SAPService:
                 - city, street, building, floor, place: адрес локации
         """
         # TODO: Реальный запрос к SAP API
-        logger.info("SAPService.get_devices() — заглушка, возвращаю mock-данные")
-        
+        logger.info(
+            "SAPService.get_devices() — заглушка, возвращаю mock-данные")
+
         return [
             {
                 "inventory_number": "INV-001",
@@ -153,25 +155,25 @@ class SAPService:
                 "place": "Кабинет 205",
             },
         ]
-    
+
     def get_device_by_inventory_number(self, inv_number: str) -> Optional[dict]:
         """
         Получить оборудование по инвентарному номеру.
-        
+
         Args:
             inv_number: Инвентарный номер
-            
+
         Returns:
             dict | None: Данные оборудования или None
         """
         # TODO: Реальный запрос к SAP API
         devices = self.get_devices()
         return next((d for d in devices if d["inventory_number"] == inv_number), None)
-    
+
     def get_locations(self) -> list[dict]:
         """
         Получить список локаций из SAP.
-        
+
         Returns:
             list[dict]: Список локаций с полями:
                 - city: город
@@ -181,8 +183,9 @@ class SAPService:
                 - place: место
         """
         # TODO: Реальный запрос к SAP API
-        logger.info("SAPService.get_locations() — заглушка, возвращаю mock-данные")
-        
+        logger.info(
+            "SAPService.get_locations() — заглушка, возвращаю mock-данные")
+
         return [
             {
                 "city": "Москва",

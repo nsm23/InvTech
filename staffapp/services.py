@@ -8,8 +8,10 @@ from io import BytesIO
 
 # Стили для шаблонов
 HEADER_FONT = Font(name='Arial', size=11, bold=True, color='FFFFFF')
-HEADER_FILL = PatternFill(start_color='0033A0', end_color='0033A0', fill_type='solid')
-HEADER_ALIGNMENT = Alignment(horizontal='center', vertical='center', wrap_text=True)
+HEADER_FILL = PatternFill(start_color='0033A0',
+                          end_color='0033A0', fill_type='solid')
+HEADER_ALIGNMENT = Alignment(
+    horizontal='center', vertical='center', wrap_text=True)
 CELL_FONT = Font(name='Arial', size=10)
 CELL_ALIGNMENT = Alignment(vertical='center', wrap_text=True)
 THIN_BORDER = Border(
@@ -47,7 +49,7 @@ def set_column_widths(ws, widths):
 def create_organization_unit_template():
     """
     Создаёт шаблон Excel для импорта подразделений.
-    
+
     Колонки:
     - Название
     - Тип (MANAGEMENT, DEPARTMENT, DIVISION)
@@ -56,11 +58,11 @@ def create_organization_unit_template():
     wb = Workbook()
     ws = wb.active
     ws.title = "Подразделения"
-    
+
     # Заголовок
     headers = ["Название", "Тип", "Родитель (название)"]
     ws.append(headers)
-    
+
     # Примеры данных
     examples = [
         ["Управление IT", "MANAGEMENT", ""],
@@ -69,24 +71,24 @@ def create_organization_unit_template():
     ]
     for row in examples:
         ws.append(row)
-    
+
     # Стили
     apply_header_style(ws)
     apply_cell_style(ws, start_row=2)
     set_column_widths(ws, [35, 20, 35])
-    
+
     # Сохраняем в BytesIO
     output = BytesIO()
     wb.save(output)
     output.seek(0)
-    
+
     return output
 
 
 def create_employee_template():
     """
     Создаёт шаблон Excel для импорта сотрудников.
-    
+
     Колонки:
     - Табельный номер
     - Фамилия
@@ -101,7 +103,7 @@ def create_employee_template():
     wb = Workbook()
     ws = wb.active
     ws.title = "Сотрудники"
-    
+
     # Заголовок
     headers = [
         "Табельный номер",
@@ -115,23 +117,25 @@ def create_employee_template():
         "Email"
     ]
     ws.append(headers)
-    
+
     # Примеры данных
     examples = [
-        ["00000123", "Иванов", "Иван", "Иванович", "Управление IT", "Департамент Инфраструктура", "Отдел Сеть и связь", "Инженер", "ivanov@company.ru"],
-        ["00000124", "Петров", "Петр", "Петрович", "Управление IT", "Департамент Разработка", "Отдел Backend", "Разработчик", "petrov@company.ru"],
+        ["00000123", "Иванов", "Иван", "Иванович", "Управление IT",
+            "Департамент Инфраструктура", "Отдел Сеть и связь", "Инженер", "ivanov@company.ru"],
+        ["00000124", "Петров", "Петр", "Петрович", "Управление IT",
+            "Департамент Разработка", "Отдел Backend", "Разработчик", "petrov@company.ru"],
     ]
     for row in examples:
         ws.append(row)
-    
+
     # Стили
     apply_header_style(ws)
     apply_cell_style(ws, start_row=2)
     set_column_widths(ws, [18, 15, 15, 15, 25, 25, 25, 20, 25])
-    
+
     # Сохраняем в BytesIO
     output = BytesIO()
     wb.save(output)
     output.seek(0)
-    
+
     return output

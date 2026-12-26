@@ -22,10 +22,10 @@ class DismissalStatus(models.TextChoices):
 class Dismissal(models.Model):
     """
     Запись об увольняющемся сотруднике.
-    
+
     Отслеживает процесс сдачи оборудования при увольнении.
     """
-    
+
     # Сотрудник
     employee = models.ForeignKey(
         Employee,
@@ -33,7 +33,7 @@ class Dismissal(models.Model):
         related_name="dismissals",
         verbose_name="Сотрудник",
     )
-    
+
     # Информация из заявления
     application_number = models.CharField(
         "№ заявления",
@@ -49,7 +49,7 @@ class Dismissal(models.Model):
     dismissal_date = models.DateField(
         "Дата увольнения",
     )
-    
+
     # Статус
     status = models.CharField(
         "Статус",
@@ -58,7 +58,7 @@ class Dismissal(models.Model):
         default=DismissalStatus.PENDING,
         db_index=True,
     )
-    
+
     # Ответственный МОЛ
     mol = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -68,7 +68,7 @@ class Dismissal(models.Model):
         related_name="dismissals_responsible",
         verbose_name="Ответственный МОЛ",
     )
-    
+
     # Локация (для фильтрации МОЛ)
     location = models.ForeignKey(
         "locationapp.Location",
@@ -79,13 +79,13 @@ class Dismissal(models.Model):
         verbose_name="Локация",
         help_text="Локация сотрудника (для фильтрации МОЛ)",
     )
-    
+
     # Примечания
     notes = models.TextField(
         "Примечания",
         blank=True,
     )
-    
+
     # Метаданные
     created_at = models.DateTimeField(
         "Создано",
@@ -110,7 +110,7 @@ class Dismissal(models.Model):
         related_name="dismissals_updated",
         verbose_name="Кем обновлено",
     )
-    
+
     class Meta:
         verbose_name = "Увольняющийся"
         verbose_name_plural = "Увольняющиеся"
@@ -122,27 +122,27 @@ class Dismissal(models.Model):
             models.Index(fields=["location"]),
             models.Index(fields=["mol"]),
         ]
-    
+
     def __str__(self):
         return f"{self.employee.full_name} ({self.get_status_display()})"
-    
+
     @property
     def is_overdue(self) -> bool:
         """Просрочено ли увольнение"""
         if self.status in [DismissalStatus.COMPLETED, DismissalStatus.CANCELLED]:
             return False
         return self.dismissal_date < timezone.now().date()
-    
+
     @property
     def days_until_dismissal(self) -> int:
         """Дней до увольнения (отрицательное число если просрочено)"""
         delta = self.dismissal_date - timezone.now().date()
         return delta.days
-    
+
     def get_equipment_list(self):
         """Список оборудования за сотрудником"""
         return self.employee.devices.all()
-    
+
     def get_equipment_count(self) -> int:
         """Количество оборудования за сотрудником"""
         return self.employee.devices.count()

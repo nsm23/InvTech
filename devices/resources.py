@@ -1,5 +1,5 @@
 from import_export import resources, fields
-from import_export.widgets import ForeignKeyWidget, ManyToManyWidget
+from import_export.widgets import ForeignKeyWidget
 from .models import Device, DeviceType, DeviceStatus
 from userapp.models import User
 from locationapp.models import Location

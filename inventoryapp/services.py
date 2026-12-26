@@ -2,7 +2,7 @@
 import io
 from datetime import date, datetime
 
-from django.db.models import Subquery, Q, Exists, OuterRef, Count, F
+from django.db.models import Subquery, Q, Exists, OuterRef, Count
 from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
@@ -72,7 +72,8 @@ def scan_session(session, raw_serial):
 
 def unscanned_devices(session):
     """Активные устройства из базы, не отсканированные в этой сессии (красные)."""
-    scanned = InventoryItem.objects.filter(session=session).values("serial_number")
+    scanned = InventoryItem.objects.filter(
+        session=session).values("serial_number")
     return (
         Device.objects.filter(is_active=True)
         .exclude(serial_number__in=Subquery(scanned))
@@ -82,8 +83,10 @@ def unscanned_devices(session):
 
 def session_stats(session):
     """Счётчики панелей: зелёные / жёлтые / красные."""
-    green = InventoryItem.objects.filter(session=session, found_in_db=True).count()
-    yellow = InventoryItem.objects.filter(session=session, found_in_db=False).count()
+    green = InventoryItem.objects.filter(
+        session=session, found_in_db=True).count()
+    yellow = InventoryItem.objects.filter(
+        session=session, found_in_db=False).count()
     red = unscanned_devices(session).count()
     return {"green": green, "yellow": yellow, "red": red}
 
@@ -197,7 +200,8 @@ def export_session_xlsx(session):
     for col in range(1, len(EXPORT_HEADERS) + 1):
         cell = ws.cell(row=1, column=col)
         cell.font = Font(bold=True)
-        cell.fill = PatternFill("solid", start_color="D9E1F2", end_color="D9E1F2")
+        cell.fill = PatternFill(
+            "solid", start_color="D9E1F2", end_color="D9E1F2")
 
     # Подсветка строк по результату
     for row in ws.iter_rows(min_row=2, min_col=2, max_col=2):
@@ -316,7 +320,8 @@ def import_devices_from_excel(uploaded_stream, user=None):
         return report
 
     for row_idx, row in enumerate(rows_iter, start=2):
-        vals = {f: row[i].value if i < len(row) else None for i, f in column_map.items()}
+        vals = {f: row[i].value if i < len(
+            row) else None for i, f in column_map.items()}
         serial = normalize_serial(vals.get("serial_number"))
         if not serial:
             report["skipped"] += 1
@@ -326,7 +331,8 @@ def import_devices_from_excel(uploaded_stream, user=None):
 
         data = {"serial_number": serial}
         if vals.get("inventory_number"):
-            data["inventory_number"] = str(vals["inventory_number"]).strip() or None
+            data["inventory_number"] = str(
+                vals["inventory_number"]).strip() or None
         if vals.get("name"):
             data["name"] = str(vals["name"]).strip()
         if vals.get("arm"):
@@ -342,15 +348,19 @@ def import_devices_from_excel(uploaded_stream, user=None):
                 data["purchase_date"] = pd
             else:
                 try:
-                    data["purchase_date"] = datetime.strptime(str(pd).strip(), "%d.%m.%Y").date()
+                    data["purchase_date"] = datetime.strptime(
+                        str(pd).strip(), "%d.%m.%Y").date()
                 except ValueError:
-                    report["errors"].append(f"Строка {row_idx}: не разобрана дата покупки «{pd}»")
+                    report["errors"].append(
+                        f"Строка {row_idx}: не разобрана дата покупки «{pd}»")
                     continue
         if vals.get("useful_life_years"):
             try:
-                data["useful_life_years"] = int(str(vals["useful_life_years"]).strip())
+                data["useful_life_years"] = int(
+                    str(vals["useful_life_years"]).strip())
             except (TypeError, ValueError):
-                report["errors"].append(f"Строка {row_idx}: не разобран срок службы «{vals['useful_life_years']}»")
+                report["errors"].append(
+                    f"Строка {row_idx}: не разобран срок службы «{vals['useful_life_years']}»")
                 continue
 
         dtype = _match_choice(vals.get("device_type"), DeviceType.choices)
@@ -412,8 +422,10 @@ def create_scan_result(shift, user, serial, source=None,
     if serial:
         device = Device.objects.filter(serial_number__iexact=serial).first()
     if not device and inventory_number:
-        device = Device.objects.filter(inventory_number__iexact=inventory_number).first()
-    key_serial = serial or (device.serial_number if device else inventory_number)
+        device = Device.objects.filter(
+            inventory_number__iexact=inventory_number).first()
+    key_serial = serial or (
+        device.serial_number if device else inventory_number)
 
     duplicate = AuditResult.objects.filter(
         shift__commission=shift.commission,
@@ -424,12 +436,14 @@ def create_scan_result(shift, user, serial, source=None,
         shift=shift,
         scanned_by=user,
         serial_number=key_serial,
-        inventory_number=inventory_number or (device.inventory_number if device else ''),
+        inventory_number=inventory_number or (
+            device.inventory_number if device else ''),
         device=device,
         location=shift.location,
         status=AuditResult.Status.VERIFIED if device else AuditResult.Status.UNVERIFIED,
         is_duplicate=duplicate is not None,
-        duplicate_of=(duplicate.duplicate_of or duplicate) if duplicate else None,
+        duplicate_of=(
+            duplicate.duplicate_of or duplicate) if duplicate else None,
         scan_source=source,
         declared_name=declared_name,
         declared_mol=declared_mol,
@@ -453,10 +467,12 @@ def build_ledger_template():
     ws.append(LEDGER_HEADERS)
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+        cell.fill = PatternFill(start_color="0033A0",
+                                end_color="0033A0", fill_type="solid")
     for col, width in zip('ABCDEF', [35, 25, 25, 30, 30, 12]):
         ws.column_dimensions[col].width = width
-    ws.append(["Ноутбук Lenovo ThinkPad", "SN-12345", "INV-001", "Иванов И.И.", "Петров П.П.", "00000123"])
+    ws.append(["Ноутбук Lenovo ThinkPad", "SN-12345", "INV-001",
+              "Иванов И.И.", "Петров П.П.", "00000123"])
     ws.append(["Монитор Dell 24", "SN-67890", "", "Иванов И.И.", "", ""])
     buf = io.BytesIO()
     wb.save(buf)
@@ -502,7 +518,8 @@ def parse_ledger(ledger_id):
             elif h in ('табномер', 'табельныйномер', 'табельный'):
                 cols['tab'] = idx
         if 'serial' not in cols and 'inventory' not in cols:
-            raise ValueError('Не найдены колонки «Серийный номер» / «Инвентарный номер»')
+            raise ValueError(
+                'Не найдены колонки «Серийный номер» / «Инвентарный номер»')
 
         def val(row, key):
             i = cols.get(key)
@@ -518,7 +535,8 @@ def parse_ledger(ledger_id):
                 dev_by_serial[serial.lower()] = pk
             if inv:
                 dev_by_inv[inv.lower()] = pk
-        emp_by_tab = {t: pk for t, pk in Employee.objects.values_list('tab_number', 'id') if t}
+        emp_by_tab = {t: pk for t, pk in Employee.objects.values_list(
+            'tab_number', 'id') if t}
 
         batch = []
         created = matched = 0
@@ -528,7 +546,8 @@ def parse_ledger(ledger_id):
             name = s(val(row, 'name'))
             if not serial and not inventory and not name:
                 continue
-            device_id = dev_by_serial.get(serial.lower()) or dev_by_inv.get(inventory.lower())
+            device_id = dev_by_serial.get(
+                serial.lower()) or dev_by_inv.get(inventory.lower())
             tab = s(val(row, 'tab'))
             batch.append(AuditLedgerItem(
                 ledger=ledger,
@@ -573,7 +592,8 @@ def build_reconciliation(campaign):
     from django.core.files.base import ContentFile
     from .models import AuditLedger, AuditLedgerItem, AuditResult
 
-    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+    ledger = campaign.ledgers.filter(
+        status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
     wb = Workbook(write_only=True)
     ws = wb.create_sheet('Сличительная ведомость')
     ws.append(['№', 'Тип', 'Наименование', 'Серийный номер', 'Инвентарный номер',
@@ -584,7 +604,8 @@ def build_reconciliation(campaign):
             serial_number=OuterRef('serial_number'),
             shift__commission__campaign=campaign,
         ).exclude(status=AuditResult.Status.DELETED)
-        missing = ledger.items.filter(~Exists(scan_exists)).select_related('device', 'employee')
+        missing = ledger.items.filter(
+            ~Exists(scan_exists)).select_related('device', 'employee')
         for item in missing:
             n += 1
             ws.append([
@@ -604,7 +625,8 @@ def build_reconciliation(campaign):
         for r in extra:
             n += 1
             ws.append([
-                n, 'Излишек', r.device.name if r.device else (r.declared_name or ''),
+                n, 'Излишек', r.device.name if r.device else (
+                    r.declared_name or ''),
                 r.serial_number, r.inventory_number, '',
                 r.scanned_by.get_full_name() if r.scanned_by else '', '',
                 r.device.location.full_address if r.device and r.device.location else '',
@@ -638,7 +660,8 @@ def inventory_stats(campaign_id, department=None):
     campaign = InventoryCampaign.objects.filter(pk=campaign_id).first()
     if not campaign:
         return None
-    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+    ledger = campaign.ledgers.filter(
+        status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
 
     scan_qs = AuditResult.objects.filter(
         shift__commission__campaign=campaign
@@ -650,7 +673,8 @@ def inventory_stats(campaign_id, department=None):
         serial_number=OuterRef('serial_number'),
         shift__commission__campaign=campaign,
     ).exclude(status=AuditResult.Status.DELETED))
-    items = AuditLedgerItem.objects.filter(ledger=ledger).annotate(presented=presented) if ledger else AuditLedgerItem.objects.none()
+    items = AuditLedgerItem.objects.filter(ledger=ledger).annotate(
+        presented=presented) if ledger else AuditLedgerItem.objects.none()
     if department:
         items = items.filter(device__assigned_to__department__name=department)
 
@@ -667,7 +691,8 @@ def inventory_stats(campaign_id, department=None):
     }
 
     by_day = [
-        {'date': r['scanned_at__date'].isoformat(), 'scanned': r['scanned'], 'found': r['found']}
+        {'date': r['scanned_at__date'].isoformat(
+        ), 'scanned': r['scanned'], 'found': r['found']}
         for r in scan_qs.values('scanned_at__date').annotate(
             scanned=Count('id'), found=Count('id', filter=Q(device__isnull=False))
         ).order_by('scanned_at__date')
@@ -676,15 +701,17 @@ def inventory_stats(campaign_id, department=None):
     loc_rows = list(scan_qs.values('location__id').annotate(
         scanned=Count('id'), found=Count('id', filter=Q(device__isnull=False))
     ).order_by('-scanned'))
-    loc_names = {l.id: l.full_address for l in Location.objects.filter(
+    loc_names = {loc.id: loc.full_address for loc in Location.objects.filter(
         id__in=[r['location__id'] for r in loc_rows if r['location__id']]
     )}
     by_location = [
-        {'location': loc_names.get(r['location__id'], 'Не указана'), 'scanned': r['scanned'], 'found': r['found']}
+        {'location': loc_names.get(
+            r['location__id'], 'Не указана'), 'scanned': r['scanned'], 'found': r['found']}
         for r in loc_rows
     ]
 
-    comm_agg = {'scanned': Count('id'), 'found': Count('id', filter=Q(device__isnull=False))}
+    comm_agg = {'scanned': Count('id'), 'found': Count(
+        'id', filter=Q(device__isnull=False))}
     if ledger:
         comm_agg['in_ledger'] = Count('id', filter=Q(in_ledger))
     by_commission = [
@@ -712,20 +739,26 @@ def inventory_stats(campaign_id, department=None):
     type_labels = {code: str(label) for code, label in DeviceType.choices}
     by_type = ledger_breakup(
         items, ('device__device_type',),
-        lambda r: with_missing(r, type_labels.get(r['device__device_type'], 'Не в базе')),
+        lambda r: with_missing(r, type_labels.get(
+            r['device__device_type'], 'Не в базе')),
     )
     by_management = ledger_breakup(
         items, ('device__assigned_to__management__name',),
-        lambda r: with_missing(r, r['device__assigned_to__management__name'] or 'Не указано'),
+        lambda r: with_missing(
+            r, r['device__assigned_to__management__name'] or 'Не указано'),
     )
     by_department = ledger_breakup(
-        items, ('device__assigned_to__department__name', 'device__assigned_to__management__name'),
-        lambda r: with_missing(r, r['device__assigned_to__department__name'] or 'Не указано')
+        items, ('device__assigned_to__department__name',
+                'device__assigned_to__management__name'),
+        lambda r: with_missing(
+            r, r['device__assigned_to__department__name'] or 'Не указано')
         | {'management': r['device__assigned_to__management__name'] or ''},
     )
     by_division = ledger_breakup(
-        items, ('device__assigned_to__division__name', 'device__assigned_to__department__name'),
-        lambda r: with_missing(r, r['device__assigned_to__division__name'] or 'Не указано')
+        items, ('device__assigned_to__division__name',
+                'device__assigned_to__department__name'),
+        lambda r: with_missing(
+            r, r['device__assigned_to__division__name'] or 'Не указано')
         | {'department': r['device__assigned_to__department__name'] or ''},
     )
     data = {
@@ -751,7 +784,8 @@ def _missing_qs(campaign_id, department=None):
     campaign = InventoryCampaign.objects.filter(pk=campaign_id).first()
     if not campaign:
         return None
-    ledger = campaign.ledgers.filter(status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
+    ledger = campaign.ledgers.filter(
+        status=AuditLedger.Status.READY).order_by('-uploaded_at').first()
     if not ledger:
         return AuditLedgerItem.objects.none()
     scan_exists = Exists(AuditResult.objects.filter(
@@ -831,7 +865,8 @@ def build_inventory_stats_xlsx(stats):
 
     wb = Workbook(write_only=True)
     header_font = Font(bold=True, color='FFFFFF')
-    header_fill = PatternFill(start_color='0033A0', end_color='0033A0', fill_type='solid')
+    header_fill = PatternFill(start_color='0033A0',
+                              end_color='0033A0', fill_type='solid')
 
     def sheet(title, headers, rows):
         ws = wb.create_sheet(title)

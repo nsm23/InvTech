@@ -50,11 +50,13 @@ def overview():
 
     devices = Device.objects.filter(is_active=True)
     by_status = [
-        {'code': r['status'], 'label': STATUS_LABELS.get(r['status'], r['status']), 'count': r['count']}
+        {'code': r['status'], 'label': STATUS_LABELS.get(
+            r['status'], r['status']), 'count': r['count']}
         for r in devices.values('status').annotate(count=Count('id')).order_by('-count')
     ]
     by_type = [
-        {'code': r['device_type'], 'label': TYPE_LABELS.get(r['device_type'], r['device_type']), 'count': r['count']}
+        {'code': r['device_type'], 'label': TYPE_LABELS.get(
+            r['device_type'], r['device_type']), 'count': r['count']}
         for r in devices.values('device_type').annotate(count=Count('id')).order_by('-count')
     ]
     by_region = [
@@ -74,7 +76,8 @@ def overview():
     ]
     docs = Document.objects.all()
     docs_by_status = [
-        {'code': r['status'], 'label': DOC_LABELS.get(r['status'], r['status']), 'count': r['count']}
+        {'code': r['status'], 'label': DOC_LABELS.get(
+            r['status'], r['status']), 'count': r['count']}
         for r in docs.values('status').annotate(count=Count('id')).order_by('-count')
     ]
     data = {
@@ -96,7 +99,8 @@ def insights():
     now = timezone.now()
     out = []
 
-    active = Device.objects.filter(is_active=True).exclude(status=DeviceStatus.WRITTEN_OFF)
+    active = Device.objects.filter(is_active=True).exclude(
+        status=DeviceStatus.WRITTEN_OFF)
 
     # --- Срок эксплуатации ---
     expired, expiring = [], []
@@ -122,7 +126,8 @@ def insights():
 
     # --- Долгие ремонты ---
     repair_qs = active.filter(
-        status=DeviceStatus.REPAIR, updated_at__lt=now - timedelta(days=LONG_REPAIR_DAYS)
+        status=DeviceStatus.REPAIR, updated_at__lt=now -
+        timedelta(days=LONG_REPAIR_DAYS)
     )
     if repair_qs.exists():
         items = [
@@ -136,7 +141,8 @@ def insights():
         ))
 
     # --- Уволенные сотрудники с оборудованием ---
-    inactive_qs = active.filter(assigned_to__is_active=False).select_related('assigned_to')
+    inactive_qs = active.filter(
+        assigned_to__is_active=False).select_related('assigned_to')
     if inactive_qs.exists():
         items = [
             _device_item(d, f'числится за {d.assigned_to.full_name}')
@@ -148,9 +154,11 @@ def insights():
         ))
 
     # --- Без МОЛ ---
-    no_mol_qs = active.filter(mol__isnull=True, status__in=[DeviceStatus.ASSIGNED, DeviceStatus.PVH])
+    no_mol_qs = active.filter(mol__isnull=True, status__in=[
+                              DeviceStatus.ASSIGNED, DeviceStatus.PVH])
     if no_mol_qs.exists():
-        items = [_device_item(d, STATUS_LABELS.get(d.status, d.status)) for d in no_mol_qs.only('id', 'name', 'serial_number', 'status')[:10]]
+        items = [_device_item(d, STATUS_LABELS.get(d.status, d.status))
+                 for d in no_mol_qs.only('id', 'name', 'serial_number', 'status')[:10]]
         out.append(_insight(
             'NO_MOL', 'warning', 'Оборудование без МОЛ',
             'Назначьте материально ответственное лицо.', items, count=no_mol_qs.count(),
@@ -159,7 +167,8 @@ def insights():
     # --- Без локации ---
     no_loc_qs = active.filter(location__isnull=True)
     if no_loc_qs.exists():
-        items = [_device_item(d) for d in no_loc_qs.only('id', 'name', 'serial_number')[:10]]
+        items = [_device_item(d) for d in no_loc_qs.only(
+            'id', 'name', 'serial_number')[:10]]
         out.append(_insight(
             'NO_LOCATION', 'info', 'Оборудование без локации',
             'Укажите местоположение — поможет при инвентаризации.', items, count=no_loc_qs.count(),
@@ -200,7 +209,8 @@ def insights():
     unv_qs = AuditResult.objects.filter(status=AuditResult.Status.UNVERIFIED)
     if unv_qs.exists():
         items = [
-            {'id': r.id, 'name': r.serial_number, 'serial_number': r.serial_number, 'extra': 'не найдено в базе'}
+            {'id': r.id, 'name': r.serial_number,
+                'serial_number': r.serial_number, 'extra': 'не найдено в базе'}
             for r in unv_qs.only('id', 'serial_number')[:10]
         ]
         out.append(_insight(
@@ -232,11 +242,14 @@ def build_history_template():
     ws.append(HISTORY_HEADERS)
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+        cell.fill = PatternFill(start_color="0033A0",
+                                end_color="0033A0", fill_type="solid")
     for col, width in zip('ABCDEFGH', [22, 22, 35, 18, 26, 16, 16, 16]):
         ws.column_dimensions[col].width = width
-    ws.append(["SN-12345", "INV-001", "Ноутбук Lenovo ThinkPad", "Ноутбук", "15.03.2019", "", "10.01.2023", "25.01.2023"])
-    ws.append(["SN-67890", "", "Монитор Dell 24", "Монитор", "01.09.2016", "20.05.2024", "", ""])
+    ws.append(["SN-12345", "INV-001", "Ноутбук Lenovo ThinkPad",
+              "Ноутбук", "15.03.2019", "", "10.01.2023", "25.01.2023"])
+    ws.append(["SN-67890", "", "Монитор Dell 24", "Монитор",
+              "01.09.2016", "20.05.2024", "", ""])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -272,7 +285,8 @@ def import_history(file_obj, user):
     from openpyxl import load_workbook
     from logisticsapp.models import RepairShipment, RepairShipmentStatus
 
-    report = {'devices_created': 0, 'devices_updated': 0, 'repairs_created': 0, 'skipped': 0, 'errors': []}
+    report = {'devices_created': 0, 'devices_updated': 0,
+              'repairs_created': 0, 'skipped': 0, 'errors': []}
     wb = load_workbook(file_obj, data_only=True)
     ws = wb.active
     rows = ws.iter_rows()
@@ -321,7 +335,8 @@ def import_history(file_obj, user):
             repair_from = _parse_date(val(row, 'repair_from'))
             repair_to = _parse_date(val(row, 'repair_to'))
         except ValueError:
-            report['errors'].append(f'Строка {row_idx}: не разобрана дата (формат ДД.ММ.ГГГГ)')
+            report['errors'].append(
+                f'Строка {row_idx}: не разобрана дата (формат ДД.ММ.ГГГГ)')
             continue
 
         device = Device.objects.filter(serial_number__iexact=serial).first()

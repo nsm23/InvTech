@@ -3,8 +3,7 @@ Admin interface для warehouseapp — упаковочные листы.
 """
 import logging
 from django.contrib import admin
-from django.utils.html import format_html
-from .models import PackingList, PackingListStatus
+from .models import PackingList
 
 logger = logging.getLogger("invtech.warehouseapp")
 

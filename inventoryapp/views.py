@@ -62,15 +62,18 @@ def _build_scan_template():
     wb = Workbook()
     ws = wb.active
     ws.title = "Сканы"
-    headers = ["Серийный номер", "Инвентарный номер", "Наименование", "МОЛ", "Пользователь"]
+    headers = ["Серийный номер", "Инвентарный номер",
+               "Наименование", "МОЛ", "Пользователь"]
     ws.append(headers)
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+        cell.fill = PatternFill(start_color="0033A0",
+                                end_color="0033A0", fill_type="solid")
     for col, width in zip('ABCDE', [25, 25, 35, 30, 30]):
         ws.column_dimensions[col].width = width
     # Примеры
-    ws.append(["SN-12345", "INV-001", "Ноутбук Lenovo ThinkPad", "Иванов И.И.", "Петров П.П."])
+    ws.append(["SN-12345", "INV-001", "Ноутбук Lenovo ThinkPad",
+              "Иванов И.И.", "Петров П.П."])
     ws.append(["SN-67890", "", "Монитор Dell 24", "Иванов И.И.", ""])
 
     output = io.BytesIO()
@@ -80,7 +83,8 @@ def _build_scan_template():
 
 class InventoryCampaignViewSet(viewsets.ModelViewSet):
     """Кампании инвентаризации: начать (даты), список, завершить → архив"""
-    queryset = InventoryCampaign.objects.annotate(commissions_count_ann=Count('commissions'))
+    queryset = InventoryCampaign.objects.annotate(
+        commissions_count_ann=Count('commissions'))
     serializer_class = InventoryCampaignSerializer
     permission_classes = [IsAuthenticated]
 
@@ -119,7 +123,8 @@ class InventoryCampaignViewSet(viewsets.ModelViewSet):
     def stats(self, request, pk=None):
         """Аналитика инвентаризации: все разрезы (кэш 10 мин)."""
         from .services import inventory_stats
-        data = inventory_stats(pk, department=request.query_params.get('department'))
+        data = inventory_stats(
+            pk, department=request.query_params.get('department'))
         if data is None:
             return Response({'error': 'Кампания не найдена'}, status=status.HTTP_404_NOT_FOUND)
         return Response(data)
@@ -149,7 +154,8 @@ class InventoryCampaignViewSet(viewsets.ModelViewSet):
         data = inventory_stats(pk, department=department)
         if data is None:
             return Response({'error': 'Кампания не найдена'}, status=status.HTTP_404_NOT_FOUND)
-        data['missing_items'] = inventory_missing_items(pk, department=department, page_size=None)['results']
+        data['missing_items'] = inventory_missing_items(
+            pk, department=department, page_size=None)['results']
         response = HttpResponse(
             build_inventory_stats_xlsx(data),
             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -189,7 +195,8 @@ class InventoryCampaignViewSet(viewsets.ModelViewSet):
 
         wb = Workbook()
         header_font = Font(bold=True, color='FFFFFF')
-        header_fill = PatternFill(start_color='0033A0', end_color='0033A0', fill_type='solid')
+        header_fill = PatternFill(
+            start_color='0033A0', end_color='0033A0', fill_type='solid')
 
         ws = wb.active
         ws.title = 'Сканы'
@@ -304,11 +311,11 @@ class CommissionViewSet(viewsets.ModelViewSet):
     def bulk_upload(self, request, pk=None):
         """
         Массовая загрузка сканов в комиссию (председатель/AUDITOR/ADMIN).
-        
+
         Варианты:
         - serials: JSON-строка со списком ["SN-1","SN-2"] или текст (строки/запятые)
         - file: Excel с колонкой "Серийный номер"
-        
+
         Смена создаётся автоматически от имени текущего пользователя.
         """
         commission = self.get_object()
@@ -405,7 +412,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
             return qs
 
         # Председатель — смены своих комиссий + свои
-        chaired = Commission.objects.filter(chairman=user).values_list('id', flat=True)
+        chaired = Commission.objects.filter(
+            chairman=user).values_list('id', flat=True)
         if chaired:
             return qs.filter(
                 models.Q(commission_id__in=chaired) | models.Q(opened_by=user)
@@ -432,7 +440,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
         Список проверяющих (участников активных комиссий).
         Каждый участник + его комиссия — для выбора при открытии смены.
         """
-        commissions = Commission.objects.filter(is_active=True).prefetch_related('members')
+        commissions = Commission.objects.filter(
+            is_active=True).prefetch_related('members')
         inspectors = []
         for commission in commissions:
             # Председатель тоже может сканировать
@@ -454,7 +463,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
         """
         Открыть смену за проверяющего.
         Комиссия определяется автоматически по членству проверяющего.
-        
+
         POST {"inspector_id": 5}
         """
         inspector_id = request.data.get('inspector_id')
@@ -523,7 +532,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
         # Шапка
         header_font = Font(bold=True, color="FFFFFF")
-        header_fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+        header_fill = PatternFill(
+            start_color="0033A0", end_color="0033A0", fill_type="solid")
         headers = [
             "№", "Время скана", "Серийный номер", "Инвентарный номер",
             "Наименование", "Статус", "МОЛ", "Таб. МОЛ",
@@ -572,7 +582,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
         )
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
-    
+
     @action(detail=True, methods=['post'])
     def pause(self, request, pk=None):
         """Поставить на паузу"""
@@ -619,7 +629,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
     def scan(self, request, pk=None):
         """
         Сканирование серийного номера в смене.
-        
+
         Логика:
         - Смена должна быть активна
         - Ищем устройство по серийнику в БД
@@ -628,30 +638,30 @@ class ShiftViewSet(viewsets.ModelViewSet):
         - Повторное сканирование засчитываем всегда с пометкой дубликат
         """
         shift = self.get_object()
-        
+
         if shift.status != Shift.Status.ACTIVE:
             return Response(
                 {'error': 'Смена не активна. Возобновите или откройте новую смену.'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         serial = (request.data.get('serial') or '').strip()
         if not serial:
             return Response(
                 {'error': 'Не указан серийный номер'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         result = create_scan_result(shift, request.user, serial)
         device = result.device
         duplicate = result.duplicate_of
-        
+
         response_data = {
             'result': AuditResultSerializer(result).data,
             'found_in_db': device is not None,
             'scan_count': shift.audit_results.exclude(status=AuditResult.Status.DELETED).count(),
         }
-        
+
         # Информация об устройстве
         if device:
             response_data['device_info'] = {
@@ -663,14 +673,14 @@ class ShiftViewSet(viewsets.ModelViewSet):
                 'assigned_tab': device.assigned_to.tab_number if device.assigned_to else None,
                 'location': device.location.full_address if device.location else None,
             }
-        
+
         # Информация о дубликате — кто/когда сканировал ранее
         if duplicate:
             response_data['duplicate_info'] = {
                 'scanned_by': duplicate.scanned_by.get_full_name() if duplicate.scanned_by else '—',
                 'scanned_at': duplicate.scanned_at,
             }
-        
+
         return Response(response_data, status=status.HTTP_201_CREATED)
 
     def _can_bulk(self, user, shift):
@@ -708,7 +718,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
                 serial = str(raw).strip()
                 if not serial:
                     continue
-                result = create_scan_result(shift, request.user, serial, AuditResult.Source.BULK)
+                result = create_scan_result(
+                    shift, request.user, serial, AuditResult.Source.BULK)
                 created += 1
                 if result.device:
                     found += 1
@@ -732,7 +743,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
         ws.title = "Сканы"
         ws.append(["Серийный номер"])
         ws["A1"].font = Font(bold=True, color="FFFFFF")
-        ws["A1"].fill = PatternFill(start_color="0033A0", end_color="0033A0", fill_type="solid")
+        ws["A1"].fill = PatternFill(
+            start_color="0033A0", end_color="0033A0", fill_type="solid")
         ws.column_dimensions['A'].width = 30
         # Примеры
         ws.append(["SN-12345"])
@@ -781,7 +793,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
                 if not serial:
                     skipped += 1
                     continue
-                result = create_scan_result(shift, request.user, serial, AuditResult.Source.EXCEL)
+                result = create_scan_result(
+                    shift, request.user, serial, AuditResult.Source.EXCEL)
                 created += 1
                 if result.device:
                     found += 1
@@ -797,7 +810,8 @@ class ShiftViewSet(viewsets.ModelViewSet):
 
 class AuditResultViewSet(viewsets.ModelViewSet):
     """ViewSet для результатов сканирования (изменения только через actions)"""
-    queryset = AuditResult.objects.select_related('shift', 'scanned_by', 'device')
+    queryset = AuditResult.objects.select_related(
+        'shift', 'scanned_by', 'device')
     serializer_class = AuditResultSerializer
     permission_classes = [IsAuthenticated]
 
@@ -819,10 +833,12 @@ class AuditResultViewSet(viewsets.ModelViewSet):
 
         # Видимость: ADMIN/AUDITOR — всё; председатель — свои комиссии; участник — свои сканы
         if not (user.has_role('ADMIN') or user.has_role('AUDITOR') or user.is_superuser or user.is_staff):
-            chaired = Commission.objects.filter(chairman=user).values_list('id', flat=True)
+            chaired = Commission.objects.filter(
+                chairman=user).values_list('id', flat=True)
             if chaired:
                 qs = qs.filter(
-                    models.Q(shift__commission_id__in=chaired) | models.Q(scanned_by=user)
+                    models.Q(shift__commission_id__in=chaired) | models.Q(
+                        scanned_by=user)
                 )
             else:
                 qs = qs.filter(scanned_by=user)
@@ -915,7 +931,8 @@ def _notify_self_audit(result, verified):
 
 class SelfAuditResultViewSet(viewsets.ModelViewSet):
     """ViewSet для результатов самоинвентаризации"""
-    queryset = SelfAuditResult.objects.select_related('link', 'employee', 'device', 'verified_by').prefetch_related('photos')
+    queryset = SelfAuditResult.objects.select_related(
+        'link', 'employee', 'device', 'verified_by').prefetch_related('photos')
     serializer_class = SelfAuditResultSerializer
     permission_classes = [IsAuthenticated]
 
@@ -942,7 +959,10 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request, *args, **kwargs):
-        return Response({'error': 'Создание через публичную самоинвентаризацию'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
+        return Response(
+            {'error': 'Создание через публичную самоинвентаризацию'},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
 
     def update(self, request, *args, **kwargs):
         return Response({'error': 'Изменение только через verify/reject'}, status=status.HTTP_405_METHOD_NOT_ALLOWED)
@@ -956,7 +976,8 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
     def _can_verify(self, user):
         """Проверять может VERIFIER, AUDITOR, ADMIN"""
         return (
-            user.has_role('VERIFIER') or user.has_role('AUDITOR') or user.has_role('ADMIN')
+            user.has_role('VERIFIER') or user.has_role(
+                'AUDITOR') or user.has_role('ADMIN')
             or user.is_superuser or user.is_staff
         )
 
@@ -972,7 +993,7 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         result.save(update_fields=['status', 'verified_at', 'verified_by'])
         _notify_self_audit(result, verified=True)
         return Response({'status': 'verified'})
-    
+
     @action(detail=True, methods=['post'])
     def reject(self, request, pk=None):
         """Отклонить результат"""
@@ -983,7 +1004,8 @@ class SelfAuditResultViewSet(viewsets.ModelViewSet):
         result.verified_at = timezone.now()
         result.verified_by = request.user
         result.rejection_reason = request.data.get('reason', '')
-        result.save(update_fields=['status', 'verified_at', 'verified_by', 'rejection_reason'])
+        result.save(update_fields=[
+                    'status', 'verified_at', 'verified_by', 'rejection_reason'])
         _notify_self_audit(result, verified=False)
         return Response({'status': 'rejected'})
 
@@ -1048,7 +1070,8 @@ class AuditLedgerViewSet(viewsets.ModelViewSet):
         """Сводка сверки: всего/в базе/отсканировано/недостача/излишки."""
         ledger = self.get_object()
         total = ledger.items.count()
-        scanned = ledger.items.filter(models.Exists(self._scan_exists(ledger))).count()
+        scanned = ledger.items.filter(
+            models.Exists(self._scan_exists(ledger))).count()
         not_in_db = ledger.items.filter(device__isnull=True).count()
         item_exists = AuditLedgerItem.objects.filter(
             ledger=ledger, serial_number=models.OuterRef('serial_number')

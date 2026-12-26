@@ -12,7 +12,6 @@ from datetime import timedelta
 from devices.models import Device, DeviceStatus
 from devices.permissions import IsAdminUser, IsAdminOrMOL
 from locationapp.models import Location
-from userapp.models import User
 from notificationapp.services import (
     notify_document_signing_required,
     notify_document_signed,
@@ -23,8 +22,6 @@ from .serializers import (
     DocumentListSerializer,
     DocumentDetailSerializer,
     DocumentCreateSerializer,
-    SigningTokenSerializer,
-    DocumentSignSerializer,
 )
 
 
@@ -112,7 +109,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 notify_document_signing_required(document, device.assigned_to)
 
         return Response(
-            DocumentDetailSerializer(document).data, status=status.HTTP_201_CREATED
+            DocumentDetailSerializer(
+                document).data, status=status.HTTP_201_CREATED
         )
 
     @action(detail=True, methods=["post"], url_path="send-to-user")
@@ -195,7 +193,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
         # Подписываем
         signer.signed_at = timezone.now()
-        signer.signature_data = request.data.get("signature_data", "signed_via_api")
+        signer.signature_data = request.data.get(
+            "signature_data", "signed_via_api")
         signer.certificate_serial = user.certificate_serial or ""
         signer.save()
 
@@ -257,7 +256,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     {"error": "Локация не найдена"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            Device.objects.filter(pk=document.device.pk).update(location=location)
+            Device.objects.filter(
+                pk=document.device.pk).update(location=location)
 
         # Уведомляем пользователя о подписании документа
         if document.device.assigned_to:
@@ -318,7 +318,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
     def confirm_sign_by_token(self, request, token=None):
         """Подтверждение подписания по токену"""
         try:
-            token_obj = SigningToken.objects.select_related("document").get(token=token)
+            token_obj = SigningToken.objects.select_related(
+                "document").get(token=token)
         except SigningToken.DoesNotExist:
             return Response(
                 {"error": "Неверный токен"}, status=status.HTTP_404_NOT_FOUND
@@ -347,7 +348,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 signer.signature_data = request.data.get(
                     "signature_data", "signed_via_token"
                 )
-                signer.certificate_serial = request.data.get("certificate_serial", "")
+                signer.certificate_serial = request.data.get(
+                    "certificate_serial", "")
                 signer.save()
 
             # Меняем статус на ожидание МОЛ
@@ -403,7 +405,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 signer.signature_data = request.data.get(
                     "signature_data", "signed_via_token"
                 )
-                signer.certificate_serial = request.data.get("certificate_serial", "")
+                signer.certificate_serial = request.data.get(
+                    "certificate_serial", "")
                 signer.save()
 
             # Завершаем документ и обновляем статус устройства

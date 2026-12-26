@@ -3,13 +3,13 @@ Admin интерфейс для приложения увольняющихся 
 """
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import Dismissal, DismissalStatus
+from .models import Dismissal
 
 
 @admin.register(Dismissal)
 class DismissalAdmin(admin.ModelAdmin):
     """Админка для увольняющихся сотрудников"""
-    
+
     list_display = (
         "employee",
         "dismissal_date",
@@ -36,7 +36,7 @@ class DismissalAdmin(admin.ModelAdmin):
         "updated_at",
         "equipment_list_display",
     )
-    
+
     fieldsets = (
         ("Сотрудник", {
             "fields": ("employee",),
@@ -69,7 +69,7 @@ class DismissalAdmin(admin.ModelAdmin):
             "classes": ("collapse",),
         }),
     )
-    
+
     def equipment_count(self, obj):
         """Количество оборудования"""
         count = obj.get_equipment_count()
@@ -81,20 +81,20 @@ class DismissalAdmin(admin.ModelAdmin):
             )
         return 0
     equipment_count.short_description = "Оборудование"
-    
+
     def equipment_list_display(self, obj):
         """Список оборудования"""
         equipment = obj.get_equipment_list()
         if not equipment.exists():
             return "Нет оборудования"
-        
+
         items = []
         for device in equipment:
             items.append(f"• {device.name} ({device.serial_number})")
-        
+
         return format_html("<br>".join(items))
     equipment_list_display.short_description = "Список оборудования"
-    
+
     def is_overdue_display(self, obj):
         """Индикатор просрочки"""
         if obj.is_overdue:
@@ -112,7 +112,7 @@ class DismissalAdmin(admin.ModelAdmin):
             '<span style="color: #28a745;">✓ В срок</span>'
         )
     is_overdue_display.short_description = "Статус срока"
-    
+
     def save_model(self, request, obj, form, change):
         """Автоматически заполняем created_by/updated_by"""
         if not change:

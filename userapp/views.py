@@ -76,7 +76,8 @@ class UserViewSet(viewsets.GenericViewSet):
         tab_number = request.query_params.get("tab_number", "").strip()
         if not tab_number:
             return Response({"error": "Укажите табельный номер"}, status=400)
-        user = User.objects.filter(tab_number=tab_number, is_active=True).first()
+        user = User.objects.filter(
+            tab_number=tab_number, is_active=True).first()
         if not user:
             return Response({"error": f"Сотрудник с табельным {tab_number} не найден"}, status=404)
         return Response({
@@ -92,7 +93,8 @@ class UserViewSet(viewsets.GenericViewSet):
         """Свой профиль: чтение и обновление."""
         user = request.user
         if request.method == "PATCH":
-            serializer = self.get_serializer(user, data=request.data, partial=True)
+            serializer = self.get_serializer(
+                user, data=request.data, partial=True)
             serializer.is_valid(raise_exception=True)
             serializer.save()
         else:
