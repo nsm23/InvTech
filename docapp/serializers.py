@@ -5,9 +5,18 @@ from .models import Document, DocumentType, SigningToken, DocumentSigner
 class DocumentSignerSerializer(serializers.ModelSerializer):
     """Сериализатор подписавшего"""
 
-    full_name = serializers.CharField(
-        source="user.get_full_name", read_only=True)
-    email = serializers.CharField(source="user.email", read_only=True)
+    full_name = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+
+    def get_full_name(self, obj):
+        if obj.user:
+            return obj.user.get_full_name()
+        return obj.employee.full_name if obj.employee else ""
+
+    def get_email(self, obj):
+        if obj.user:
+            return obj.user.email
+        return obj.employee.email if obj.employee else ""
 
     class Meta:
         model = DocumentSigner
@@ -32,12 +41,15 @@ class DocumentCreateSerializer(serializers.Serializer):
         choices=DocumentType.choices, required=True)
     note = serializers.CharField(required=False, allow_blank=True)
     manual = serializers.BooleanField(required=False, default=False)
+    target_arm = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
 
 class DocumentListSerializer(serializers.ModelSerializer):
     """Краткий список документов"""
 
     device_name = serializers.CharField(source="device.name", read_only=True)
+    doc_type_display = serializers.CharField(source="get_doc_type_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
     serial_number = serializers.CharField(
         source="device.serial_number", read_only=True)
     inventory_number = serializers.CharField(
@@ -61,12 +73,15 @@ class DocumentListSerializer(serializers.ModelSerializer):
             "serial_number",
             "inventory_number",
             "doc_type",
+            "doc_type_display",
             "status",
+            "status_display",
             "created_at",
             "created_by",
             "mol_name",
             "assigned_to_name",
             "device_status",
+            "scan",
         ]
         read_only_fields = ["created_at", "created_by"]
 
@@ -116,6 +131,7 @@ class DocumentDetailSerializer(serializers.ModelSerializer):
             "signers",
             "scan",
             "manual_signed_at",
+            "cancel_reason",
         ]
         read_only_fields = ["created_at", "created_by"]
 

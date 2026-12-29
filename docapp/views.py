@@ -1,3 +1,4 @@
+from django.db import models
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
@@ -30,6 +31,22 @@ class DocumentViewSet(viewsets.ModelViewSet):
 
     queryset = Document.objects.all().order_by("-created_at")
     permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        search = (self.request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                models.Q(device__serial_number__icontains=search)
+                | models.Q(device__name__icontains=search)
+            )
+        device_serial = (self.request.query_params.get("device_serial") or "").strip()
+        if device_serial:
+            qs = qs.filter(device__serial_number__iexact=device_serial)
+        return qs
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -75,9 +92,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        # Проверка: для акта передачи устройство должно иметь assigned_to
+        # Проверка: для акта передачи человеку устройство должно быть закреплено;
+        # для перемещения комплектующего между АРМ (target_arm) — не обязательно
         if doc_type == DocumentType.ACT_TRANSFER:
-            if not device.assigned_to:
+            if not device.assigned_to and serializer.validated_data.get("target_arm") is None:
                 return Response(
                     {"error": "Устройство должно быть закреплено за пользователем"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -90,12 +108,16 @@ class DocumentViewSet(viewsets.ModelViewSet):
             doc_type=doc_type,
             status=DocumentStatus.DRAFT if manual else DocumentStatus.PENDING_USER,
             created_by=request.user if request.user.is_authenticated else None,
+            target_arm=serializer.validated_data.get("target_arm"),
         )
 
         if not manual:
-            # Создаём запись подписанта (пользователь)
+            # Подписант-пользователь: сотрудник может быть без учётной записи
             DocumentSigner.objects.create(
-                document=document, user=device.assigned_to, role="USER"
+                document=document,
+                user=device.assigned_to.user if device.assigned_to else None,
+                employee=device.assigned_to,
+                role="USER",
             )
 
             # Если есть МОЛ — добавляем его
@@ -104,9 +126,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
                     document=document, user=device.mol, role="MOL"
                 )
 
-            # Уведомляем пользователя о необходимости подписания
-            if device.assigned_to:
-                notify_document_signing_required(document, device.assigned_to)
+            # Уведомляем пользователя, если у него есть учётная запись
+            if device.assigned_to and device.assigned_to.user:
+                notify_document_signing_required(document, device.assigned_to.user)
 
         return Response(
             DocumentDetailSerializer(
@@ -143,9 +165,9 @@ class DocumentViewSet(viewsets.ModelViewSet):
             expires_at=expires,
         )
 
-        # Формируем ссылку
-        base_url = request.build_absolute_uri("/").rstrip("/")
-        sign_url = f"{base_url}/api/documents/sign/{token_str}/"
+        # Ссылка ведёт на страницу фронтенда (не на JSON API)
+        from django.conf import settings
+        sign_url = f"{settings.FRONTEND_URL.rstrip('/')}/sign/{token_str}"
 
         # Отправляем email асинхронно через Celery
         message = f"""Здравствуйте, {user.get_full_name()}!
@@ -172,7 +194,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
         document = self.get_object()
         user = request.user
 
-        if not user.is_mol and not user.is_admin:
+        if not (user.has_role("MOL") or user.has_role("ADMIN")
+                or user.is_superuser or user.is_staff):
             return Response(
                 {"error": "Подписывать могут только МОЛ или админ"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -201,10 +224,32 @@ class DocumentViewSet(viewsets.ModelViewSet):
         # Завершаем документ и обновляем статус устройства
         document.complete()
 
-        # Уведомляем пользователя о полном подписании документа
-        if document.device.assigned_to:
-            notify_document_signed(document, document.device.assigned_to)
+        # Уведомляем пользователя, если у него есть учётная запись
+        emp = document.device.assigned_to
+        if emp and emp.user:
+            notify_document_signed(document, emp.user)
 
+        return Response(DocumentDetailSerializer(document).data)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """Отменить неподписанный акт с обязательной причиной."""
+        document = self.get_object()
+        if document.status not in (
+            DocumentStatus.DRAFT, DocumentStatus.PENDING_USER, DocumentStatus.PENDING_MOL,
+        ):
+            return Response(
+                {"error": "Нельзя отменить подписанный акт"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        reason = (request.data.get("reason") or "").strip()
+        if not reason:
+            return Response(
+                {"error": "Укажите причину отмены"}, status=status.HTTP_400_BAD_REQUEST
+            )
+        document.status = DocumentStatus.REJECTED
+        document.cancel_reason = reason
+        document.save()
         return Response(DocumentDetailSerializer(document).data)
 
     @action(
@@ -235,6 +280,33 @@ class DocumentViewSet(viewsets.ModelViewSet):
                 {"error": "Не передан файл скана"}, status=status.HTTP_400_BAD_REQUEST
             )
 
+        # Документы храним в PDF: картинки конвертируем, PDF принимаем как есть
+        lower_name = scan_file.name.lower()
+        if scan_file.content_type.startswith("image/") or lower_name.endswith(
+            (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp")
+        ):
+            import io as _io
+            from PIL import Image
+            from django.core.files.base import ContentFile
+            try:
+                img = Image.open(scan_file)
+                if img.mode != "RGB":
+                    img = img.convert("RGB")
+                buf = _io.BytesIO()
+                img.save(buf, "PDF")
+                base = scan_file.name.rsplit(".", 1)[0]
+                scan_file = ContentFile(buf.getvalue(), name=f"{base}.pdf")
+            except Exception:
+                return Response(
+                    {"error": "Не удалось прочитать изображение"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        elif not lower_name.endswith(".pdf"):
+            return Response(
+                {"error": "Скан должен быть PDF или изображением"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         # Статус устройства: обновлять или оставить прежним
         change_status = str(request.data.get("change_status", "true")).lower() not in (
             "false",
@@ -259,9 +331,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
             Device.objects.filter(
                 pk=document.device.pk).update(location=location)
 
-        # Уведомляем пользователя о подписании документа
-        if document.device.assigned_to:
-            notify_document_signed(document, document.device.assigned_to)
+        # Уведомляем пользователя, если у него есть учётная запись
+        emp = document.device.assigned_to
+        if emp and emp.user:
+            notify_document_signed(document, emp.user)
 
         return Response(DocumentDetailSerializer(document).data)
 
@@ -290,7 +363,7 @@ class DocumentViewSet(viewsets.ModelViewSet):
         html = render_to_string(template_name, context, request=request)
         return HttpResponse(html, content_type="text/html; charset=utf-8")
 
-    @action(detail=False, methods=["get"], url_path=r"sign/(?P<token>[^/.]+)/")
+    @action(detail=False, methods=["get"], url_path=r"sign/(?P<token>[^/.]+)")
     def sign_by_token(self, request, token=None):
         """Страница подписания по токену (для внешнего пользователя)"""
         try:
@@ -368,8 +441,8 @@ class DocumentViewSet(viewsets.ModelViewSet):
             # Отправляем уведомление МОЛ асинхронно через Celery
             mol = document.device.mol
             if mol and mol.email:
-                base_url = request.build_absolute_uri("/").rstrip("/")
-                sign_url = f"{base_url}/api/documents/{document.id}/sign/"
+                from django.conf import settings
+                sign_url = f"{settings.FRONTEND_URL.rstrip('/')}/documents"
 
                 mol_message = f"""Здравствуйте, {mol.get_full_name()}!
 
@@ -415,9 +488,10 @@ class DocumentViewSet(viewsets.ModelViewSet):
             token_obj.used = True
             token_obj.save()
 
-            # Уведомляем пользователя о полном подписании документа
-            if document.device.assigned_to:
-                notify_document_signed(document, document.device.assigned_to)
+            # Уведомляем пользователя, если у него есть учётная запись
+            emp = document.device.assigned_to
+            if emp and emp.user:
+                notify_document_signed(document, emp.user)
 
             return Response(
                 {

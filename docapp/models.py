@@ -55,6 +55,11 @@ class Document(models.Model):
     manual_signed_at = models.DateTimeField(
         "Дата ручного подписания", null=True, blank=True
     )
+    target_arm = models.CharField(
+        "Перевести в АРМ", max_length=100, null=True, blank=True,
+        help_text="Для комплектующих: после подписания акта устройство перейдёт в этот АРМ (пусто — отвязать)",
+    )
+    cancel_reason = models.TextField("Причина отмены", blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -75,8 +80,30 @@ class Document(models.Model):
             self.device.status = DeviceStatus.ASSIGNED
         elif self.doc_type == DocumentType.ACT_WRITEOFF:
             self.device.status = DeviceStatus.WRITTEN_OFF
+        self._apply_target_arm()
         self.device.save()
+        self._sync_arm_components()
         self.save()
+
+    def _apply_target_arm(self):
+        """Акт с полем «Перевести в АРМ» меняет привязку комплектующего."""
+        if self.doc_type == DocumentType.ACT_TRANSFER and self.target_arm is not None:
+            self.device.arm = self.target_arm
+
+    def _sync_arm_components(self):
+        """Комплектующие следуют за системным блоком при передаче/списании."""
+        from devices.models import Device, DeviceType, DeviceStatus
+        d = self.device
+        if d.device_type != DeviceType.SYSTEM or not d.arm:
+            return
+        comps = Device.objects.filter(arm=d.arm).exclude(pk=d.pk)
+        if self.doc_type == DocumentType.ACT_TRANSFER:
+            comps.update(
+                assigned_to=d.assigned_to,
+                status=DeviceStatus.ASSIGNED if d.assigned_to else DeviceStatus.PVH,
+            )
+        elif self.doc_type == DocumentType.ACT_WRITEOFF:
+            comps.update(assigned_to=None, status=DeviceStatus.PVH, arm='')
 
     def complete_manual(self, change_status=True):
         """Завершить документ ручным подписанием (скан) — минуя согласования.
@@ -92,7 +119,9 @@ class Document(models.Model):
                 self.device.status = DeviceStatus.ASSIGNED
             elif self.doc_type == DocumentType.ACT_WRITEOFF:
                 self.device.status = DeviceStatus.WRITTEN_OFF
+            self._apply_target_arm()
             self.device.save()
+            self._sync_arm_components()
         self.save()
 
 
@@ -132,6 +161,14 @@ class DocumentSigner(models.Model):
         blank=True,
         related_name="signed_documents",
         verbose_name="Подписавший",
+    )
+    employee = models.ForeignKey(
+        "staffapp.Employee",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="document_signings",
+        verbose_name="Сотрудник (если нет учётной записи)",
     )
     role = models.CharField(
         "Роль", max_length=10, choices=[("USER", "Пользователь"), ("MOL", "МОЛ")]

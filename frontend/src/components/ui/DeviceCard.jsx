@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import StatusBadge from './StatusBadge';
+import DeviceDocumentsModal from '../documents/DeviceDocumentsModal';
+import DeviceFormModal from '../devices/DeviceFormModal';
 
-const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrintLabels }) => {
+const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrintLabels, onUpdated }) => {
+  const [showDocs, setShowDocs] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
   // Иконка типа устройства
   const getDeviceIcon = (type) => {
     const icons = {
@@ -69,6 +73,16 @@ const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrint
             <span className="info-value code">{device.arm}</span>
           </div>
         )}
+        <div className="info-row">
+          <span className="info-label">МОЛ:</span>
+          <span className="info-value">{device.mol_full_name || '—'}{device.mol_tab_number ? ` (${device.mol_tab_number})` : ''}</span>
+        </div>
+        {device.notes && (
+          <div className="info-row">
+            <span className="info-label">Примечания:</span>
+            <span className="info-value">{device.notes}</span>
+          </div>
+        )}
       </div>
 
       {/* Assigned To */}
@@ -116,6 +130,7 @@ const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrint
                   <div className="arm-device-text">
                     <span className="arm-device-type">{d.device_type_display}</span>
                     <span className="arm-device-name">{d.name}</span>
+                    <span className="arm-device-people">МОЛ: {d.mol_full_name || '—'} · 👤 {d.assigned_to_full_name || '—'}</span>
                   </div>
                 </div>
                 <div className="arm-device-meta">
@@ -136,13 +151,20 @@ const DeviceCard = ({ device, armDevices, onDeviceSelect, onShowHistory, onPrint
         <button className="btn btn-success" onClick={onPrintLabels} title="Печать наклеек">
           🏷️ Печать наклеек
         </button>
-        <button className="btn btn-secondary" title="Редактировать устройство">
+        <button className="btn btn-secondary" title="Редактировать устройство" onClick={() => setShowEdit(true)}>
           ✏️ Редактировать
         </button>
-        <button className="btn btn-secondary" title="Просмотреть документы">
+        <button className="btn btn-secondary" title="Просмотреть документы" onClick={() => setShowDocs(true)}>
           📄 Документы
         </button>
       </div>
+      {showDocs && (
+        <DeviceDocumentsModal device={device} onClose={() => setShowDocs(false)} />
+      )}
+      {showEdit && (
+        <DeviceFormModal initial={{ ...device, _edit: true }} onClose={() => setShowEdit(false)}
+          onSaved={() => { setShowEdit(false); onUpdated?.(); }} />
+      )}
     </div>
   );
 };

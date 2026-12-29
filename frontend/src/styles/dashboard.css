@@ -1279,6 +1279,11 @@
   color: var(--vtb-gray-text);
 }
 
+.arm-device-people {
+  font-size: 0.72rem;
+  color: #888;
+}
+
 .arm-device-serial {
   font-family: 'Courier New', monospace;
   color: var(--vtb-blue);
@@ -1373,8 +1378,8 @@
 }
 
 .btn-small {
-  padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
   border-radius: 6px;
 }
 

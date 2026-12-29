@@ -51,6 +51,8 @@ class DeviceSerializer(serializers.ModelSerializer):
             "location",
             "location_full_address",
             "notes",
+            "purchase_date",
+            "useful_life_years",
             "is_active",
             "created_at",
             "updated_at",
@@ -71,22 +73,41 @@ class DeviceSerializer(serializers.ModelSerializer):
 
     def validate(self, data):
         """
-        Валидация при создании/обновлении
+        Валидация при создании/обновлении.
+        Комплектующие (мониторы/ОЗУ/ССД/периферия) могут быть без МОЛ и SAP-номера,
+        но входить в АРМ через поле arm.
         """
-        if data.get("status") != DeviceStatus.WRITTEN_OFF:
-            if not data.get("mol") and not self.instance:
-                raise serializers.ValidationError(
-                    {"mol": 'МОЛ обязателен, кроме статуса "Списано"'}
-                )
-
-        if data.get("arm") and data.get("device_type") != DeviceType.SYSTEM:
+        device_type = data.get("device_type") or (
+            self.instance.device_type if self.instance else None
+        )
+        status = data.get("status") or (
+            self.instance.status if self.instance else None
+        )
+        mol = data.get("mol") if "mol" in data else (
+            self.instance.mol if self.instance else None
+        )
+        if device_type == DeviceType.SYSTEM and status != DeviceStatus.WRITTEN_OFF and not mol:
             raise serializers.ValidationError(
-                {"arm": "АРМ можно указывать только для системных блоков"}
+                {"mol": 'МОЛ обязателен для системных блоков, кроме статуса "Списано"'}
             )
 
-        if data.get("assigned_to") and data.get("status") != DeviceStatus.ASSIGNED:
+        assigned = data.get("assigned_to") if "assigned_to" in data else (
+            self.instance.assigned_to if self.instance else None
+        )
+        if assigned and status != DeviceStatus.ASSIGNED:
             raise serializers.ValidationError(
                 {"status": 'При наличии пользователя статус должен быть "Закреплен"'}
+            )
+
+        arm = data.get("arm") if "arm" in data else (
+            self.instance.arm if self.instance else None
+        )
+        if arm and device_type not in (
+            DeviceType.SYSTEM, DeviceType.MONITOR, DeviceType.RAM,
+            DeviceType.SSD, DeviceType.OTHER,
+        ):
+            raise serializers.ValidationError(
+                {"arm": "Это отдельное рабочее место, его нельзя сделать компонентом АРМ"}
             )
 
         return data
@@ -114,6 +135,12 @@ class DeviceListSerializer(serializers.ModelSerializer):
     assigned_to_full_name = serializers.CharField(
         source="assigned_to.get_full_name", read_only=True
     )
+    mol_full_name = serializers.CharField(
+        source="mol.get_full_name", read_only=True, allow_null=True
+    )
+    location_full_address = serializers.CharField(
+        source="location.full_address", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = Device
@@ -129,6 +156,9 @@ class DeviceListSerializer(serializers.ModelSerializer):
             "arm",
             "assigned_to",
             "assigned_to_full_name",
+            "mol_full_name",
+            "location_full_address",
+            "notes",
             "is_active",
         ]
 

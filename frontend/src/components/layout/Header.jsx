@@ -5,6 +5,7 @@ import RoleBadges from './RoleBadges';
 
 const NAV_ITEMS = [
   { key: 'dashboard', href: '/dashboard', label: '🏠 Главная' },
+  { key: 'devices', href: '/devices', label: '🖥️ Устройства' },
   { key: 'documents', href: '/documents', label: '📄 Документы' },
   { key: 'dismissals', href: '/dismissals', label: '👋 Увольнения' },
   { key: 'inventory', href: '/inventory', label: '📋 Инвентаризация' },

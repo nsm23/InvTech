@@ -35,7 +35,10 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1", "t")
 
-ALLOWED_HOSTS = []
+# dev: пускаем с локалки и из LAN (телефон); prod: список задаётся через env ALLOWED_HOSTS
+ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if h.strip()] or (
+    ["*"] if DEBUG else ["localhost", "127.0.0.1"]
+)
 
 
 # Application definition
@@ -165,6 +168,9 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.path.join(BASE_DIR, "media")
 
+# Предпросмотр PDF в iframe на том же origin (dev — через vite proxy, prod — nginx)
+X_FRAME_OPTIONS = "SAMEORIGIN"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -224,6 +230,9 @@ SELF_AUDIT_MIN_PHOTOS = 2
 SELF_AUDIT_MAX_PHOTOS = 3
 # Максимальный размер одного фото (МБ)
 SELF_AUDIT_MAX_PHOTO_MB = 5
+
+# Адрес фронтенда для ссылок в письмах (подписание по токену и т.п.)
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
 # =============================================================================
 # Умный аналитик — пороги инсайтов

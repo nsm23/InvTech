@@ -1,8 +1,11 @@
+from django.db import models
+from django.http import HttpResponse
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from .models import Device, DeviceStatus
+from .models import Device, DeviceStatus, DeviceType
 from .serializers import (
     DeviceSerializer,
     DeviceListSerializer,
@@ -18,6 +21,22 @@ from userapp.models import User
 from notificationapp.services import (
     notify_equipment_status_changed,
 )
+
+
+def _detach_from_arm(device):
+    """
+    Устройство уходит из состава АРМ (ПВХ/новый/списан).
+    Системный блок при этом расформировывает АРМ: комплектующие на ПВХ.
+    """
+    old_arm = device.arm
+    if not old_arm:
+        return
+    device.arm = ''
+    device.save(update_fields=['arm'])
+    if device.device_type == DeviceType.SYSTEM:
+        Device.objects.filter(arm=old_arm).exclude(pk=device.pk).update(
+            arm='', status=DeviceStatus.PVH, assigned_to=None,
+        )
 
 
 class DeviceViewSet(viewsets.ModelViewSet):
@@ -38,8 +57,8 @@ class DeviceViewSet(viewsets.ModelViewSet):
         return DeviceSerializer
 
     def get_permissions(self):
-        if self.action == "create":
-            return [IsAuthenticated(), IsAdminUser()]
+        if self.action in ("create", "import_excel"):
+            return [IsAuthenticated(), IsAdminOrMOL()]
 
         if self.action == "destroy":
             return [IsAuthenticated(), DeleteDevice()]
@@ -57,11 +76,76 @@ class DeviceViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
+        qs = self.queryset
+        if not (user.has_role("ADMIN") or user.has_role("MOL")
+                or user.is_superuser or user.is_staff):
+            qs = qs.filter(assigned_to__user=user)
 
-        if user.is_admin or user.is_mol:
-            return self.queryset
+        params = self.request.query_params
+        if params.get("status"):
+            qs = qs.filter(status=params["status"])
+        if params.get("device_type"):
+            qs = qs.filter(device_type=params["device_type"])
+        if params.get("arm"):
+            qs = qs.filter(arm__iexact=params["arm"])
+        if params.get("mol_tab"):
+            qs = qs.filter(mol__tab_number=params["mol_tab"])
+        search = (params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                models.Q(serial_number__icontains=search)
+                | models.Q(name__icontains=search)
+                | models.Q(arm__icontains=search)
+            )
+        return qs
 
-        return self.queryset.filter(assigned_to=user)
+    @action(detail=True, methods=["post"])
+    def set_arm(self, request, serial_number=None):
+        """
+        Привязка комплектующих к АРМ без акта: ОЗУ/ССД/периферия/монитор (первично).
+        Ноутбуки/планшеты/телефоны — отдельные рабочие места, не компоненты.
+        Перемещение монитора между АРМ и отвязка — через акт ПП (target_arm).
+        """
+        device = self.get_object()
+        new_arm = (request.data.get("arm") or "").strip()
+        if device.device_type not in (
+            DeviceType.SYSTEM, DeviceType.MONITOR, DeviceType.RAM,
+            DeviceType.SSD, DeviceType.OTHER,
+        ):
+            return Response(
+                {"error": "Это отдельное рабочее место, его нельзя сделать компонентом АРМ"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if device.device_type == DeviceType.MONITOR and device.arm and device.arm != new_arm:
+            return Response(
+                {"error": "Перемещение монитора между АРМ и отвязка — через акт приёма-передачи"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        device.arm = new_arm
+        device.save(update_fields=["arm"])
+        return Response({"serial_number": device.serial_number, "arm": device.arm})
+
+    @action(detail=False, methods=["get"])
+    def import_template(self, request):
+        """Единый шаблон Excel для импорта устройств."""
+        from .services import build_device_template
+        response = HttpResponse(
+            build_device_template(),
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = 'attachment; filename="devices_template.xlsx"'
+        return response
+
+    @action(detail=False, methods=["post"], parser_classes=[MultiPartParser])
+    def import_excel(self, request):
+        """Импорт устройств из Excel по единому шаблону."""
+        from .services import import_devices
+        file_obj = request.FILES.get("file")
+        if not file_obj:
+            return Response({"error": "Файл не передан"}, status=status.HTTP_400_BAD_REQUEST)
+        report = import_devices(file_obj, request.user)
+        http_status = status.HTTP_400_BAD_REQUEST if report["errors"] else status.HTTP_200_OK
+        return Response(report, status=http_status)
 
     # ==================== ОСНОВНЫЕ ДЕЙСТВИЯ ====================
 
@@ -125,22 +209,25 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 {"error": "Оборудование списано."}, status=status.HTTP_400_BAD_REQUEST
             )
 
-        if not device.mol:
-            return Response(
-                {"error": "Не указан МОЛ, невозможно вернуть на ПВХ"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        # Комплектующие не в учёте SAP — возвращаются на ПВХ без МОЛ/локации
+        if device.device_type not in (DeviceType.RAM, DeviceType.SSD, DeviceType.OTHER):
+            if not device.mol:
+                return Response(
+                    {"error": "Не указан МОЛ, невозможно вернуть на ПВХ"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        if not device.mol.get_location():
-            return Response(
-                {"error": f"У МОЛ {device.mol.get_full_name()} не указана локация"},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            if not device.mol.get_location():
+                return Response(
+                    {"error": f"У МОЛ {device.mol.get_full_name()} не указана локация"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         # Уведомляем пользователя о возврате на ПВХ
-        previous_user = device.assigned_to
+        previous_user = device.assigned_to.user if device.assigned_to else None
         old_status = device.get_status_display()
         device.return_to_pvh()
+        _detach_from_arm(device)
         if previous_user:
             notify_equipment_status_changed(
                 device, previous_user, old_status, "ПВХ")
@@ -213,14 +300,32 @@ class DeviceViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if new_status == DeviceStatus.ASSIGNED and not device.assigned_to:
-            return Response(
-                {"error": 'Нельзя перевести в "Закреплен" без указания пользователя'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        if new_status == DeviceStatus.ASSIGNED:
+            tab = (request.data.get("assigned_tab") or "").strip()
+            if tab:
+                from staffapp.models import Employee
+                emp = Employee.objects.filter(tab_number=tab).first()
+                if not emp:
+                    return Response(
+                        {"error": f"Сотрудник с табельным {tab} не найден"},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                device.assigned_to = emp
+            if not device.assigned_to:
+                return Response(
+                    {"error": 'Нельзя перевести в "Закреплен" без указания пользователя'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        reason = (request.data.get("reason") or "").strip()
+        if reason and new_status in (
+            DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF, DeviceStatus.REPAIR,
+        ):
+            device.notes = f"{device.notes} | {reason}" if device.notes else reason
 
         if new_status in [DeviceStatus.WRITE_OFF, DeviceStatus.WRITTEN_OFF]:
-            if not request.user.is_admin:
+            if not (request.user.has_role("ADMIN") or request.user.is_superuser
+                    or request.user.is_staff):
                 return Response(
                     {"error": "Только администратор может списывать оборудование"},
                     status=status.HTTP_403_FORBIDDEN,
@@ -231,10 +336,10 @@ class DeviceViewSet(viewsets.ModelViewSet):
             device.assigned_to = None
             device.location = None
         else:
+            # assigned_to — Employee (без локации); локацию берём от МОЛ
             if new_status == DeviceStatus.ASSIGNED and device.assigned_to:
-                user_location = device.assigned_to.get_location()
-                if user_location:
-                    device.location = user_location
+                if device.mol and device.mol.get_location():
+                    device.location = device.mol.get_location()
             elif new_status in [
                 DeviceStatus.PVH,
                 DeviceStatus.REPAIR,
@@ -249,8 +354,12 @@ class DeviceViewSet(viewsets.ModelViewSet):
         device.status = new_status
         device.save()
 
+        # На складе/списано — не часть АРМ
+        if new_status in (DeviceStatus.PVH, DeviceStatus.NEW, DeviceStatus.WRITTEN_OFF):
+            _detach_from_arm(device)
+
         # Уведомляем о смене статуса
-        recipient = device.assigned_to or device.mol
+        recipient = (device.assigned_to.user if device.assigned_to else None) or device.mol
         if recipient:
             old_display = dict(DeviceStatus.choices).get(
                 old_status, old_status)

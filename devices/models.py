@@ -151,17 +151,18 @@ class Device(models.Model):
         if not self.serial_number:
             raise ValidationError({"serial_number": "Введите серийный номер"})
 
+        # МОЛ обязателен только для системных блоков; комплектующие
+        # (мониторы/ОЗУ/ССД/периферия) могут быть без МОЛ и SAP-номера
         if (
-            self.status not in (DeviceStatus.WRITTEN_OFF, DeviceStatus.NEW)
+            self.device_type == DeviceType.SYSTEM
+            and self.status != DeviceStatus.WRITTEN_OFF
             and not self.mol
         ):
-            raise ValidationError({"mol": "МОЛ обязателен"})
+            raise ValidationError({"mol": "МОЛ обязателен для системных блоков"})
 
         if self.status == DeviceStatus.WRITTEN_OFF:
             if self.mol or self.location or self.assigned_to:
                 raise ValidationError("Очистите поля МОЛ/Локация/пользователь")
-        if self.arm and self.device_type != DeviceType.SYSTEM:
-            raise ValidationError({"arm": "АРМ только для системных блоков"})
 
     def save(self, *args, **kwargs):
         if self.status == DeviceStatus.WRITTEN_OFF:

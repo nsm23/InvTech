@@ -15,6 +15,10 @@ import { defineConfig } from 'vite'
           target: 'http://localhost:8000',
           changeOrigin: true,
         },
+        '/media': {
+          target: 'http://localhost:8000',
+          changeOrigin: true,
+        },
       },
     },
   })

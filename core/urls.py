@@ -22,6 +22,7 @@ from django.conf.urls.static import static
 from rest_framework.routers import DefaultRouter
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from userapp.views import UserViewSet
+from staffapp.views import EmployeeViewSet
 from certapp.views import CertificateLoginView
 from devices.views import DeviceViewSet
 from docapp.views import DocumentViewSet
@@ -38,6 +39,7 @@ from inventoryapp.self_audit_views import start_self_audit, self_audit_session, 
 
 router = DefaultRouter()
 router.register(r"users", UserViewSet, basename="user")
+router.register(r"employees", EmployeeViewSet, basename="employee")
 router.register(r"devices", DeviceViewSet, basename="device")
 router.register(r"documents", DocumentViewSet, basename="document")
 router.register(r"notifications", NotificationViewSet, basename="notification")
